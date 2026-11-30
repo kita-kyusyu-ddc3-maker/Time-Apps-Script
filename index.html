@@ -616,7 +616,7 @@
 
     function getInitialDeliveryDate() {
       const now = new Date();
-      if (now.getHours() < 12) {
+      if (now.getHours() < 6) {
         now.setDate(now.getDate() - 1);
       }
       return new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -627,6 +627,13 @@
       const todayEff = getInitialDeliveryDate();
       const currentTarget = new Date(deliveryDate.getFullYear(), deliveryDate.getMonth(), deliveryDate.getDate());
       return currentTarget.getTime() < todayEff.getTime();
+    }
+
+    // 現在の稼働日（午前6時切り替え基準）以上（当日または未来日）かどうかを判定
+    function isAtOrAfterCurrentDeliveryDate() {
+      const todayEff = getInitialDeliveryDate();
+      const currentTarget = new Date(deliveryDate.getFullYear(), deliveryDate.getMonth(), deliveryDate.getDate());
+      return currentTarget.getTime() >= todayEff.getTime();
     }
 
     let deliveryDate = getInitialDeliveryDate();
@@ -1256,6 +1263,15 @@
       document.getElementById('fixed-car-num').textContent = pad2(excelCarIndex);
       document.getElementById('fixed-car-label').textContent = `${excelCarIndex}号車`;
       document.getElementById('delivery-date-label').textContent = getFormattedDeliveryDateWithDay();
+
+      const nextDayBtn = document.getElementById('next-day-btn');
+      if (nextDayBtn) {
+        const blockNext = isAtOrAfterCurrentDeliveryDate();
+        nextDayBtn.disabled = blockNext;
+        nextDayBtn.className = blockNext
+          ? 'w-7 h-7 rounded-xl bg-slate-100/60 text-slate-300 font-black text-xs cursor-not-allowed flex items-center justify-center'
+          : 'w-7 h-7 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 flex items-center justify-center text-slate-700 font-black text-xs transition';
+      }
 
       document.getElementById('tab-course-1-code').textContent = `${course1Code}コース`;
       document.getElementById('tab-course-2-code').textContent = `${course2Code}コース`;
@@ -2099,6 +2115,12 @@
         fetchSheetData();
       });
       document.getElementById('next-day-btn').addEventListener('click', () => {
+        const todayEff = getInitialDeliveryDate();
+        const nextCandidate = new Date(deliveryDate.getFullYear(), deliveryDate.getMonth(), deliveryDate.getDate() + 1);
+        if (isAtOrAfterCurrentDeliveryDate() || nextCandidate.getTime() > todayEff.getTime()) {
+          showToast('翌日分は午前6時（6:00）以降に切り替わります');
+          return;
+        }
         deliveryDate.setDate(deliveryDate.getDate() + 1);
         fetchSheetData();
       });
