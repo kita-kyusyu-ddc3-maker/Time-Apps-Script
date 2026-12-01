@@ -735,6 +735,7 @@
     let lastFetchTimestamp = 0;
     let isFetchingSheetData = false;
     let fetchingStartedAt = 0;
+    let currentFetchGeneration = 0;
     let lastKnownUnreadCount = 0;
     let knownOfficeMessageIds = new Set();
     let hasInitializedMessageIds = true;
@@ -1378,7 +1379,7 @@
       if (stores.length === 0) {
         container.innerHTML = `<div class="bg-white rounded-3xl p-8 text-center border border-slate-100 shadow-2xs space-y-1.5">
           <div class="text-sm font-black text-slate-700">${gasWebAppUrl ? '本日の配送データはありません' : 'GAS URL未設定'}</div>
-          <div class="text-xs font-semibold text-slate-400">${gasWebAppUrl ? '右上の更新ボタン（↻）または日付をご確認ください' : '右上の歯車（⚙）からGAS URLを設定してください'}</div>
+          <div class="text-[11px] font-semibold text-slate-400">${gasWebAppUrl ? '右上の更新ボタン（↻）または日付を確認してください' : '右上の歯車（⚙）からGAS URLを設定してください'}</div>
         </div>`;
         return;
       }
@@ -1512,6 +1513,10 @@
         }
         isFetchingSheetData = false;
       }
+      if (!silent) {
+        currentFetchGeneration++;
+      }
+      const myGeneration = currentFetchGeneration;
       isFetchingSheetData = true;
       fetchingStartedAt = Date.now();
       const thisFetchStartedAt = fetchingStartedAt;
@@ -1519,7 +1524,12 @@
 
       // ④ 手動更新(!silent)の時だけ端末キャッシュから即時描画し、自動同期(silent)ではキャッシュ巻き戻しをしない
       const hasCached = !silent ? restoreScheduleCacheFromLocal() : false;
-      if (hasCached && !isAnyBlockingModalOpen()) {
+      if (!silent && !hasCached) {
+        course1Stores = [];
+        course2Stores = [];
+        arrivalLogs = [];
+      }
+      if (!silent && !isAnyBlockingModalOpen()) {
         renderStoreList();
       }
 
@@ -1570,6 +1580,9 @@
         }
 
         if (data && data.status === 'ok') {
+          if (myGeneration !== currentFetchGeneration) {
+            return;
+          }
           window.__lastGasRawDebug = data;
           // ★このGET通信開始後に新しく店着送信が行われていた場合、古いデータでの画面巻き戻しを防止
           const submittedDuringThisFetch = Boolean(window.__lastArrivalSubmitAt && thisFetchStartedAt < window.__lastArrivalSubmitAt);
