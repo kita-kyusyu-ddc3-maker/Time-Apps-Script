@@ -354,12 +354,10 @@
           <button type="button" id="close-arrival-modal-btn" class="w-9 h-9 rounded-full bg-white border border-zinc-200/90 text-zinc-500 hover:text-zinc-800 active:scale-95 flex items-center justify-center shrink-0 shadow-2xs">✕</button>
         </div>
 
-        <div class="space-y-4">
+        <div class="space-y-2.5">
           <div class="flex items-center justify-between px-1">
-            <span class="text-xs font-extrabold text-zinc-500 tracking-wide">到着時刻を選択</span>
-            <button type="button" id="set-now-btn" class="text-xs font-extrabold text-zinc-800 bg-white border border-zinc-200/90 hover:bg-zinc-50 active:scale-95 px-3 py-1.5 rounded-full transition shadow-2xs">
-              現在時刻
-            </button>
+            <span class="text-xs font-extrabold text-zinc-500">到着時刻（24時間制）</span>
+            <button type="button" id="set-now-btn" class="text-xs font-extrabold text-zinc-800 bg-white border border-zinc-200/90 hover:bg-zinc-50 active:scale-95 px-3 py-1.5 rounded-full transition shadow-2xs">現在時刻をセット</button>
           </div>
 
           <div class="bg-white rounded-3xl px-3 py-2.5 border border-zinc-200/85 shadow-[0_2px_12px_rgba(24,24,27,0.04)] relative">
@@ -402,12 +400,14 @@
             <button type="button" id="submit-arrival-btn" class="w-full py-4 rounded-2xl bg-sky-200/70 hover:bg-sky-200/90 backdrop-blur-xs active:scale-[0.99] text-sky-900 font-black text-base transition">
               入力時間を送信
             </button>
-            <button type="button" id="submit-holiday-btn" class="w-full py-4 rounded-2xl bg-amber-200/70 hover:bg-amber-200/90 backdrop-blur-xs active:scale-[0.99] text-amber-900 font-black text-base transition">
-              「休業」として送信する
-            </button>
-            <button type="button" id="submit-extra-btn" class="w-full py-4 rounded-2xl bg-violet-200/70 hover:bg-violet-200/90 backdrop-blur-xs active:scale-[0.99] text-violet-900 font-black text-base transition">
-              「臨時便」として送信する
-            </button>
+            <div class="grid grid-cols-2 gap-2.5">
+              <button type="button" id="submit-holiday-btn" class="w-full py-3 rounded-2xl bg-amber-100/80 hover:bg-amber-100 active:scale-[0.99] text-amber-900 font-extrabold text-xs transition">
+                休業
+              </button>
+              <button type="button" id="submit-extra-btn" class="w-full py-3 rounded-2xl bg-violet-100/80 hover:bg-violet-100 active:scale-[0.99] text-violet-900 font-extrabold text-xs transition">
+                臨時便
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -608,11 +608,11 @@
               <span>OK（確認しました）</span>
             </button>
 
-            <button type="button" id="urgent-open-chat-btn" class="w-full py-3.5 px-4 rounded-2xl bg-blue-600 hover:bg-blue-700 active:scale-[0.98] text-white font-black text-sm tracking-wide shadow-[0_6px_18px_rgba(37,99,235,0.28)] flex items-center justify-center gap-2 transition cursor-pointer">
-              <svg class="w-5 h-5 text-white shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <button type="button" id="urgent-open-chat-btn" class="w-full py-3.5 px-3 rounded-2xl bg-blue-600 hover:bg-blue-700 active:scale-[0.98] text-white font-black text-[13px] tracking-tight shadow-[0_6px_18px_rgba(37,99,235,0.28)] flex items-center justify-center gap-1.5 transition cursor-pointer whitespace-nowrap">
+              <svg class="w-4 h-4 text-white shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
               </svg>
-              <span>メッセージ画面を見る（返信はこちら）</span>
+              <span class="whitespace-nowrap">メッセージ画面を見る（返信はこちら）</span>
             </button>
           </div>
         </div>
@@ -2332,6 +2332,17 @@
         if (!container) return;
         container.innerHTML = '';
 
+        // ② メッセージ画面中央の日付バッジを復活
+        const days = ['日', '月', '火', '水', '木', '金', '土'];
+        const y = deliveryDate.getFullYear();
+        const m = deliveryDate.getMonth() + 1;
+        const d = deliveryDate.getDate();
+        const w = days[deliveryDate.getDay()];
+        const dateHeader = document.createElement('div');
+        dateHeader.className = 'flex justify-center my-1 shrink-0';
+        dateHeader.innerHTML = `<span class="bg-slate-900/25 text-white text-[11px] font-extrabold px-3.5 py-1 rounded-full tabular-nums shadow-2xs">${y}年${m}月${d}日(${w})</span>`;
+        container.appendChild(dateHeader);
+
         const deletedIds = JSON.parse(localStorage.getItem('store_deleted_chat_ids') || '[]');
         const confirmedIds = JSON.parse(localStorage.getItem('store_confirmed_chat_ids') || '[]');
         const combined = Array.isArray(chatMessagesList) ? [...chatMessagesList] : [];
@@ -2356,7 +2367,10 @@
         });
 
         if (visibleMessages.length === 0) {
-          container.innerHTML = '<div class="text-center text-xs font-extrabold text-slate-500 py-10">現在メッセージはありません<br><span class="text-[11px] font-bold text-slate-400">事務所からの連絡や、こちらからの送信履歴がここに表示されます</span></div>';
+          const emptyEl = document.createElement('div');
+          emptyEl.className = 'text-center text-base font-extrabold text-slate-500 py-12';
+          emptyEl.textContent = '現在メッセージはありません';
+          container.appendChild(emptyEl);
           return;
         }
 
