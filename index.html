@@ -1376,9 +1376,11 @@
       container.innerHTML = '';
 
       if (stores.length === 0) {
+        const dbg = window.__lastDebugInfo ? `<div class="text-[10px] font-mono text-rose-500 bg-rose-50 rounded-xl p-2 mt-2 break-all">${window.__lastDebugInfo}</div>` : '';
         container.innerHTML = `<div class="bg-white rounded-3xl p-8 text-center border border-slate-100 shadow-2xs space-y-1.5">
           <div class="text-sm font-black text-slate-700">${gasWebAppUrl ? 'スケジュール読込中 / 本日の配送データなし' : 'GAS URL未設定'}</div>
           <div class="text-xs font-semibold text-slate-400">${gasWebAppUrl ? '右上の更新ボタン（↻）または日付をご確認ください' : '右上の歯車（⚙）からGAS URLを設定してください'}</div>
+          ${dbg}
         </div>`;
         return;
       }
@@ -1587,19 +1589,17 @@
 
           if (data.course1Code) course1Code = String(data.course1Code);
           if (data.course2Code) course2Code = String(data.course2Code);
+          window.__lastDebugInfo = data.debugInfo || '';
           if (Array.isArray(data.course1Stores)) course1Stores = normalizeStoreArray(data.course1Stores);
           if (Array.isArray(data.course2Stores)) course2Stores = normalizeStoreArray(data.course2Stores);
           if (Array.isArray(data.existingLogs) && !submittedDuringThisFetch) {
             let mergedLogs = normalizeLogsArray(data.existingLogs);
             const recentList = (window.__recentSubmittedLogs || []).filter((r) => Date.now() - r._submittedAt < 15000);
-            window.__recentSubmittedLogs = recentList;
             recentList.forEach((recentItem) => {
-              const existsOnSheet = mergedLogs.some(
-                (l) => l.courseType === recentItem.courseType && Number(l.order) === Number(recentItem.order)
+              mergedLogs = mergedLogs.filter(
+                (m) => !(m.courseType === recentItem.courseType && Number(m.order) === Number(recentItem.order))
               );
-              if (!existsOnSheet) {
-                mergedLogs.push(recentItem);
-              }
+              mergedLogs.push(recentItem);
             });
             arrivalLogs = mergedLogs;
           }
