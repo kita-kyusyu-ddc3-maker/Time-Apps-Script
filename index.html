@@ -1,2824 +1,962 @@
-<!DOCTYPE html>
+/**
+ * ============================================================================
+ * スマホ店着管理アプリ バックエンド（2便側親ファイル設置用・完全版）
+ * ★実シート構造：A列「0号車」・C列「100コース」／「204コース」等そのまま読み取り対応
+ * ★1便と2便の実際のコース番号組み合わせ（例：100と204、102と213）完全対応
+ * ★1便・2便とも月をまたいだ直近5日間平均店着時間の自動引き継ぎ対応
+ * ★35台同時アクセス高速キャッシュ対応
+ * ★ドライバーからの返信（テキスト・写真）のモニター表示＆削除対応
+ * ============================================================================
+ */
+
+const SPREADSHEET_ID_COURSE_1 = '1-q067mX3q1c77f62P94N8-A4z1B3k0987654321abcd'; // 1便親ファイルID（伝言・チャット用、プロパティSS_ID_COURSE_1を自動優先）
+const SPREADSHEET_ID_COURSE_1_DEC2026 = '1Xl-SWf7ARwmcdh2f24vFqu3h_n90vXUN6MLQLcD8dKA'; // 1便_2026年12月 スプレッドシートID
+const MEMO_SHEET_NAME = '伝言メモ';
+const CHAT_SHEET_NAME = 'チャット履歴';
+
+function onOpen() {
+  SpreadsheetApp.getUi()
+    .createMenu('🚚 店着管理')
+    .addItem('📢 店着モニターを開く', 'showOfficeMemoSidebar')
+    .addToUi();
+}
+
+function showOfficeMemoSidebar() {
+  const html = HtmlService.createHtmlOutput(getOfficeSidebarHtml_())
+    .setTitle('🚚 店着モニター（2便側）')
+    .setWidth(360);
+  SpreadsheetApp.getUi().showSidebar(html);
+}
+
+function getEffectiveDeliveryDate(nowObj) {
+  const d = new Date(nowObj.getTime());
+  if (d.getHours() < 6) {
+    d.setDate(d.getDate() - 1);
+  }
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate());
+}
+
+/**
+ * 1便親スプレッドシート（伝言メモ・チャット履歴・11月以前シート保持）を取得
+ */
+function getCourse1ParentSpreadsheet_() {
+  const activeSs = SpreadsheetApp.getActiveSpreadsheet();
+  if (SPREADSHEET_ID_COURSE_1 && SPREADSHEET_ID_COURSE_1.indexOf('1-q067mX3q1') !== 0) {
+    try {
+      return SpreadsheetApp.openById(SPREADSHEET_ID_COURSE_1);
+    } catch (e) {}
+  }
+  const propId1 = PropertiesService.getScriptProperties().getProperty('SS_ID_COURSE_1');
+  if (propId1) {
+    try {
+      return SpreadsheetApp.openById(propId1);
+    } catch (e) {}
+  }
+  return activeSs;
+}
+
+/**
+ * 対象年月に応じたスプレッドシートを取得（1便・2便とも月別ファイル完全対応）
+ */
+function getSpreadsheetForCourse(courseType, deliveryDateStr) {
+  const parts = String(deliveryDateStr || '').split('-');
+  const nowEff = getEffectiveDeliveryDate(new Date());
+  const y = parts.length >= 2 ? parseInt(parts[0], 10) : nowEff.getFullYear();
+  const m = parts.length >= 2 ? parseInt(parts[1], 10) : (nowEff.getMonth() + 1);
+  const cType = String(courseType);
+
+  // 1便側の月別スプレッドシート取得
+  if (cType === '1') {
+    if (y === 2026 && m === 12 && SPREADSHEET_ID_COURSE_1_DEC2026) {
+      try {
+        return SpreadsheetApp.openById(SPREADSHEET_ID_COURSE_1_DEC2026);
+      } catch (e) {}
+    }
+
+    const parent1 = getCourse1ParentSpreadsheet_();
+    const p1Name = parent1.getName();
+    if (p1Name.indexOf(y + '年' + m + '月') !== -1 || p1Name.indexOf(y + '/' + m) !== -1) {
+      return parent1;
+    }
+
+    const cache = CacheService.getScriptCache();
+    const cacheKey = 'SS_ID_BIN1_' + y + '_' + m;
+    const cachedId = cache.get(cacheKey);
+    if (cachedId) {
+      try {
+        return SpreadsheetApp.openById(cachedId);
+      } catch (e) {}
+    }
+
+    const props = PropertiesService.getScriptProperties();
+    const propSavedId = props.getProperty(cacheKey);
+    if (propSavedId) {
+      try {
+        cache.put(cacheKey, propSavedId, 21600);
+        return SpreadsheetApp.openById(propSavedId);
+      } catch (e) {}
+    }
+
+    const candidateNames1 = [
+      '1便_' + y + '年' + m + '月',
+      '1便' + y + '年' + m + '月',
+      y + '年' + m + '月_1便'
+    ];
+    for (let i = 0; i < candidateNames1.length; i++) {
+      try {
+        const files = DriveApp.getFilesByName(candidateNames1[i]);
+        while (files.hasNext()) {
+          const f = files.next();
+          if (f.getMimeType() === MimeType.GOOGLE_SHEETS) {
+            const foundId = f.getId();
+            props.setProperty(cacheKey, foundId);
+            cache.put(cacheKey, foundId, 21600);
+            return SpreadsheetApp.openById(foundId);
+          }
+        }
+      } catch (e) {}
+    }
+
+    return parent1;
+  }
+
+  // 2便側：当月または月別スプレッドシートを高速キャッシュで取得
+  const activeSs2 = SpreadsheetApp.getActiveSpreadsheet();
+  const activeName = activeSs2.getName();
+  if (activeName.indexOf(y + '年' + m + '月') !== -1 || activeName.indexOf(y + '/' + m) !== -1) {
+    return activeSs2;
+  }
+
+  const cache = CacheService.getScriptCache();
+  const cacheKey = 'SS_ID_BIN2_' + y + '_' + m;
+  const cachedId = cache.get(cacheKey);
+  if (cachedId) {
+    try {
+      return SpreadsheetApp.openById(cachedId);
+    } catch (e) {}
+  }
+
+  const props = PropertiesService.getScriptProperties();
+  const propSavedId = props.getProperty(cacheKey);
+  if (propSavedId) {
+    try {
+      cache.put(cacheKey, propSavedId, 21600);
+      return SpreadsheetApp.openById(propSavedId);
+    } catch (e) {}
+  }
+
+  const candidateNames2 = [
+    '2便_' + y + '年' + m + '月',
+    '2便' + y + '年' + m + '月',
+    y + '年' + m + '月'
+  ];
+  for (let i = 0; i < candidateNames2.length; i++) {
+    try {
+      const files = DriveApp.getFilesByName(candidateNames2[i]);
+      while (files.hasNext()) {
+        const f = files.next();
+        if (f.getMimeType() === MimeType.GOOGLE_SHEETS) {
+          const foundId = f.getId();
+          props.setProperty(cacheKey, foundId);
+          cache.put(cacheKey, foundId, 21600);
+          return SpreadsheetApp.openById(foundId);
+        }
+      }
+    } catch (e) {}
+  }
+
+  return activeSs2;
+}
+
+/**
+ * スマホからのGETリクエスト（スケジュール・実績・伝言・チャット取得）
+ */
+function doGet(e) {
+  const params = (e && e.parameter) ? e.parameter : {};
+  const carIdx = parseInt(params.excelCarIndex || '0', 10);
+  const deliveryDateStr = String(params.deliveryDate || '');
+
+  try {
+    const ss1 = getSpreadsheetForCourse('1', deliveryDateStr);
+    const ss2 = getSpreadsheetForCourse('2', deliveryDateStr);
+    const ss1Parent = getCourse1ParentSpreadsheet_();
+
+    const parts = deliveryDateStr.split('-');
+    const sheetName = parts.length === 3
+      ? (parseInt(parts[1], 10) + '/' + parseInt(parts[2], 10))
+      : '';
+
+    const bin1Data = readCourseDataFromSheet(ss1, sheetName, carIdx, '1');
+    const bin2Data = (carIdx === 14)
+      ? { courseCode: '', stores: [], logs: [] }
+      : readCourseDataFromSheet(ss2, sheetName, carIdx, '2');
+
+    // 月をまたいでも1便・2便とも直近5日間の平均店着時間を付与
+    if (bin1Data.stores.length > 0) {
+      attachRecentAverageArrivalTimes_(ss1, deliveryDateStr, carIdx, '1', bin1Data.stores);
+    }
+    if (carIdx !== 14 && bin2Data.stores.length > 0) {
+      attachRecentAverageArrivalTimes_(ss2, deliveryDateStr, carIdx, '2', bin2Data.stores);
+    }
+
+    // 1便・2便ともシートのC列に実際に記載されているコース番号をそのまま返す（例：0号車→100と204、2号車→102と213）
+    const resolvedCourse1Code = bin1Data.courseCode || String(100 + carIdx);
+    const resolvedCourse2Code = (carIdx === 14) ? '' : (bin2Data.courseCode || String(200 + carIdx));
+
+    const existingLogs = [].concat(bin1Data.logs, bin2Data.logs);
+    const chatInfo = readChatAndMemoForCar_(ss1Parent, carIdx);
+
+    return ContentService.createTextOutput(JSON.stringify({
+      status: 'ok',
+      excelCarIndex: carIdx,
+      course1Code: resolvedCourse1Code,
+      course2Code: resolvedCourse2Code,
+      course1Stores: bin1Data.stores,
+      course2Stores: bin2Data.stores,
+      existingLogs: existingLogs,
+      dispatchMemo: chatInfo.dispatchMemo,
+      chatMessages: chatInfo.chatMessages,
+      unreadCount: chatInfo.unreadCount
+    })).setMimeType(ContentService.MimeType.JSON);
+  } catch (err) {
+    return ContentService.createTextOutput(JSON.stringify({
+      status: 'error',
+      message: err.message || String(err)
+    })).setMimeType(ContentService.MimeType.JSON);
+  }
+}
+
+/**
+ * スマホからのPOSTリクエスト（店着記録・伝言確認・ドライバー返信）
+ */
+function doPost(e) {
+  try {
+    const body = JSON.parse((e && e.postData && e.postData.contents) ? e.postData.contents : '{}');
+    const action = String(body.action || 'recordArrival');
+    const carIdx = parseInt(body.excelCarIndex || '0', 10);
+
+    if (action === 'confirmMemo') {
+      const ss1Parent = getCourse1ParentSpreadsheet_();
+      confirmMemoInSheet_(ss1Parent, carIdx, String(body.memoId || ''));
+      return ContentService.createTextOutput(JSON.stringify({ status: 'ok' })).setMimeType(ContentService.MimeType.JSON);
+    }
+
+    if (action === 'sendDriverChat') {
+      const ss1Parent = getCourse1ParentSpreadsheet_();
+      appendDriverChatToSheet_(ss1Parent, carIdx, String(body.message || ''), String(body.imageData || ''), String(body.sentAt || ''));
+      return ContentService.createTextOutput(JSON.stringify({ status: 'ok' })).setMimeType(ContentService.MimeType.JSON);
+    }
+
+    // 店着時間の書き込み
+    const courseType = String(body.courseType || '1');
+    const deliveryDateStr = String(body.deliveryDate || '');
+    const ss = getSpreadsheetForCourse(courseType, deliveryDateStr);
+    const parts = deliveryDateStr.split('-');
+    const sheetName = parts.length === 3
+      ? (parseInt(parts[1], 10) + '/' + parseInt(parts[2], 10))
+      : '';
+
+    writeArrivalToSheet_(ss, sheetName, carIdx, body);
+
+    return ContentService.createTextOutput(JSON.stringify({ status: 'ok' })).setMimeType(ContentService.MimeType.JSON);
+  } catch (err) {
+    return ContentService.createTextOutput(JSON.stringify({
+      status: 'error',
+      message: err.message || String(err)
+    })).setMimeType(ContentService.MimeType.JSON);
+  }
+}
+
+/**
+ * シートから指定号車の店舗リストと実績を読み取る
+ * （実シート構造：A列「0号車」・C列「100コース」／「204コース」等の実番号をそのまま取得）
+ */
+function readCourseDataFromSheet(ss, sheetName, carIdx, courseType) {
+  const defaultCode = (courseType === '1' ? 100 : 200) + carIdx;
+  if (!ss || !sheetName) {
+    return { courseCode: String(defaultCode), stores: [], logs: [] };
+  }
+  const sh = ss.getSheetByName(sheetName);
+  if (!sh || sh.getLastRow() < 4) {
+    return { courseCode: String(defaultCode), stores: [], logs: [] };
+  }
+
+  const lastRow = sh.getLastRow();
+  const lastCol = Math.max(15, sh.getLastColumn());
+  const vals = sh.getRange(1, 1, lastRow, lastCol).getDisplayValues();
+  const targetCarLabel = String(carIdx) + '号車';
+  const targetCourseNumStr = String(defaultCode);
+  const targetCourseLabel = targetCourseNumStr + 'コース';
+
+  for (let r = 0; r < vals.length; r++) {
+    const colA = String(vals[r][0] || '').replace(/\s+/g, '');
+    const colB = String(vals[r][1] || '').replace(/\s+/g, '');
+    const colC = String(vals[r][2] || '').replace(/\s+/g, '');
+    const isMatchedRow = (
+      colA === targetCarLabel ||
+      colC === targetCourseLabel ||
+      colC === targetCourseNumStr ||
+      colA === targetCourseNumStr ||
+      colB === targetCourseNumStr
+    );
+    if (isMatchedRow) {
+      const actualCodeMatch = colC.match(/(\d+)/);
+      const actualCourseCode = actualCodeMatch ? actualCodeMatch[1] : String(defaultCode);
+      const stores = [];
+      const logs = [];
+      const rowStore = vals[r] || [];
+      const rowSched = vals[r + 1] || [];
+      const rowActual = vals[r + 2] || [];
+
+      let orderNum = 1;
+      for (let c = 3; c < lastCol; c++) {
+        const sName = String(rowStore[c] || '').trim();
+        if (!sName) continue;
+        const sched = String(rowSched[c] || '').trim();
+        const actual = String(rowActual[c] || '').trim();
+
+        stores.push({
+          order: orderNum,
+          name: sName,
+          scheduled: sched,
+          avgArrival: ''
+        });
+
+        if (actual) {
+          logs.push({
+            courseType: courseType,
+            order: orderNum,
+            storeName: sName,
+            scheduled: sched,
+            arrival: actual,
+            isHoliday: (actual === '休業'),
+            isExtraRun: (actual === '臨時便')
+          });
+        }
+        orderNum++;
+      }
+
+      return {
+        courseCode: actualCourseCode,
+        stores: stores,
+        logs: logs
+      };
+    }
+  }
+
+  return { courseCode: String(defaultCode), stores: [], logs: [] };
+}
+
+/**
+ * 月をまたいでも1便・2便とも直近5日間の平均店着時間を算出して付与する（15分キャッシュ付き）
+ */
+function attachRecentAverageArrivalTimes_(ss, deliveryDateStr, carIdx, courseType, stores) {
+  if (!ss || !Array.isArray(stores) || stores.length === 0) return;
+
+  const cache = CacheService.getScriptCache();
+  const cacheKey = 'AVG5_V2_' + courseType + '_' + carIdx + '_' + deliveryDateStr;
+  const cachedJson = cache.get(cacheKey);
+  if (cachedJson) {
+    try {
+      const avgMap = JSON.parse(cachedJson);
+      stores.forEach((st) => {
+        if (avgMap[st.name]) st.avgArrival = avgMap[st.name];
+      });
+      return;
+    } catch (e) {}
+  }
+
+  const parts = String(deliveryDateStr || '').split('-');
+  if (parts.length !== 3) return;
+  const targetYear = parseInt(parts[0], 10);
+  const targetMonth = parseInt(parts[1], 10);
+  const targetDay = parseInt(parts[2], 10);
+  const targetDateVal = new Date(targetYear, targetMonth - 1, targetDay).getTime();
+
+  const candidateSheets = [];
+  const seenSheetKeys = {};
+
+  function collectSheetsFromSpreadsheet(targetSs, fallbackYear) {
+    if (!targetSs) return;
+    const ssId = targetSs.getId();
+    targetSs.getSheets().forEach((sh) => {
+      const shName = sh.getName();
+      const m = shName.match(/^(\d{1,2})\/(\d{1,2})$/);
+      if (m) {
+        const sm = parseInt(m[1], 10);
+        const sd = parseInt(m[2], 10);
+        const sy = (sm > targetMonth + 6) ? fallbackYear - 1 : fallbackYear;
+        const dVal = new Date(sy, sm - 1, sd).getTime();
+        const uniqueKey = ssId + '_' + shName;
+        if (dVal < targetDateVal && !seenSheetKeys[uniqueKey]) {
+          seenSheetKeys[uniqueKey] = true;
+          candidateSheets.push({ sheet: sh, dateVal: dVal });
+        }
+      }
+    });
+  }
+
+  // 1. 当月スプレッドシート内の過去日シートを収集
+  collectSheetsFromSpreadsheet(ss, targetYear);
+
+  // 2. 5日分に満たない場合（月初1〜5日など）は前月ファイルおよび親ファイルから過去日シートを補完
+  if (candidateSheets.length < 5) {
+    const prevMonth = targetMonth === 1 ? 12 : targetMonth - 1;
+    const prevYear = targetMonth === 1 ? targetYear - 1 : targetYear;
+    const prevDateStr = prevYear + '-' + String(prevMonth).padStart(2, '0') + '-01';
+    try {
+      const prevSs = getSpreadsheetForCourse(courseType, prevDateStr);
+      collectSheetsFromSpreadsheet(prevSs, prevYear);
+    } catch (e) {}
+
+    if (String(courseType) === '1') {
+      try {
+        const parent1 = getCourse1ParentSpreadsheet_();
+        collectSheetsFromSpreadsheet(parent1, prevYear);
+      } catch (e) {}
+    } else {
+      try {
+        collectSheetsFromSpreadsheet(SpreadsheetApp.getActiveSpreadsheet(), prevYear);
+      } catch (e) {}
+    }
+  }
+
+  candidateSheets.sort((a, b) => b.dateVal - a.dateVal);
+  const recentFive = candidateSheets.slice(0, 5);
+  const storeMinutesMap = {};
+
+  recentFive.forEach((item) => {
+    const pastData = readCourseDataFromSheet(item.sheet.getParent(), item.sheet.getName(), carIdx, courseType);
+    pastData.logs.forEach((log) => {
+      if (log.arrival && log.arrival.indexOf(':') !== -1) {
+        const [hh, mm] = log.arrival.split(':').map(Number);
+        if (!isNaN(hh) && !isNaN(mm)) {
+          let totalMin = hh * 60 + mm;
+          if (hh < 4) totalMin += 1440;
+          if (!storeMinutesMap[log.storeName]) storeMinutesMap[log.storeName] = [];
+          storeMinutesMap[log.storeName].push(totalMin);
+        }
+      }
+    });
+  });
+
+  const avgResultMap = {};
+  Object.keys(storeMinutesMap).forEach((sName) => {
+    const arr = storeMinutesMap[sName];
+    if (arr.length > 0) {
+      const avgMin = Math.round(arr.reduce((a, b) => a + b, 0) / arr.length) % 1440;
+      const ah = String(Math.floor(avgMin / 60)).padStart(2, '0');
+      const am = String(avgMin % 60).padStart(2, '0');
+      avgResultMap[sName] = ah + ':' + am;
+    }
+  });
+
+  stores.forEach((st) => {
+    if (avgResultMap[st.name]) {
+      st.avgArrival = avgResultMap[st.name];
+    }
+  });
+
+  try {
+    cache.put(cacheKey, JSON.stringify(avgResultMap), 900);
+  } catch (e) {}
+}
+
+/**
+ * 店着時刻をスプレッドシートへ書き込む（実シート構造：A列「0号車」・C列「100コース」／「204コース」完全対応）
+ */
+function writeArrivalToSheet_(ss, sheetName, carIdx, body) {
+  if (!ss || !sheetName) return;
+  const sh = ss.getSheetByName(sheetName);
+  if (!sh || sh.getLastRow() < 4) return;
+
+  const courseType = String(body.courseType || '1');
+  const targetCarLabel = String(carIdx) + '号車';
+  const targetCourseNumStr = String((courseType === '1' ? 100 : 200) + carIdx);
+  const targetCourseLabel = targetCourseNumStr + 'コース';
+  const storeOrder = parseInt(body.storeOrder || '1', 10);
+  const arrivalTime = String(body.arrivalTime || '');
+
+  const lastRow = sh.getLastRow();
+  const lastCol = Math.max(15, sh.getLastColumn());
+  const vals = sh.getRange(1, 1, lastRow, lastCol).getDisplayValues();
+
+  for (let r = 0; r < vals.length; r++) {
+    const colA = String(vals[r][0] || '').replace(/\s+/g, '');
+    const colB = String(vals[r][1] || '').replace(/\s+/g, '');
+    const colC = String(vals[r][2] || '').replace(/\s+/g, '');
+    const isMatchedRow = (
+      colA === targetCarLabel ||
+      colC === targetCourseLabel ||
+      colC === targetCourseNumStr ||
+      colA === targetCourseNumStr ||
+      colB === targetCourseNumStr
+    );
+    if (isMatchedRow) {
+      let currentOrder = 0;
+      for (let c = 3; c < lastCol; c++) {
+        if (String(vals[r][c] || '').trim()) {
+          currentOrder++;
+          if (currentOrder === storeOrder) {
+            sh.getRange(r + 3, c + 1).setValue(arrivalTime);
+            return;
+          }
+        }
+      }
+    }
+  }
+}
+
+/**
+ * 指定号車の伝言メモ＆チャット履歴を読み取る
+ */
+function readChatAndMemoForCar_(ss1, carIdx) {
+  const carStr = String(carIdx);
+  const chatMessages = [];
+  let dispatchMemo = null;
+  let unreadCount = 0;
+
+  const memoSheet = ss1.getSheetByName(MEMO_SHEET_NAME);
+  if (memoSheet && memoSheet.getLastRow() >= 2) {
+    const mVals = memoSheet.getRange(2, 1, memoSheet.getLastRow() - 1, 6).getDisplayValues();
+    for (let i = 0; i < mVals.length; i++) {
+      if (String(mVals[i][0]).trim() === carStr) {
+        const isV17 = (String(mVals[i][1]).indexOf('OFF_') === 0 || String(mVals[i][1]).indexOf('M_') === 0);
+        const mId = isV17 ? String(mVals[i][1]).trim() : String(mVals[i][5]).trim();
+        const mText = isV17 ? String(mVals[i][2]) : String(mVals[i][1]);
+        const mTime = isV17 ? String(mVals[i][3]) : String(mVals[i][2]);
+        const mConf = isV17 ? (String(mVals[i][4]).trim() === '確認済') : (String(mVals[i][3]).trim() === '確認済');
+        if (!mConf) {
+          unreadCount++;
+          dispatchMemo = { memoId: mId, message: mText, sentAt: mTime, confirmed: false };
+        }
+        chatMessages.push({
+          id: mId,
+          sender: 'office',
+          text: mText,
+          time: mTime,
+          confirmed: mConf
+        });
+      }
+    }
+  }
+
+  const chatSheet = ss1.getSheetByName(CHAT_SHEET_NAME);
+  if (chatSheet && chatSheet.getLastRow() >= 2) {
+    const cCols = Math.max(7, chatSheet.getLastColumn());
+    const cVals = chatSheet.getRange(2, 1, chatSheet.getLastRow() - 1, cCols).getDisplayValues();
+    for (let i = 0; i < cVals.length; i++) {
+      const isLegacy = (String(cVals[i][0]).indexOf('OFF_') === 0 || String(cVals[i][0]).indexOf('DRV_') === 0 || String(cVals[i][0]).indexOf('M_') === 0);
+      const cId = isLegacy ? String(cVals[i][0]).trim() : String(cVals[i][1]).trim();
+      const cCar = isLegacy ? String(cVals[i][1]).trim() : String(cVals[i][0]).trim();
+      if (cCar !== carStr) continue;
+      const cSender = String(cVals[i][2]).trim();
+      const cText = String(cVals[i][3]);
+      const cTime = isLegacy ? String(cVals[i][5] || cVals[i][4]) : String(cVals[i][4]);
+      const cConf = isLegacy ? (String(cVals[i][6]).trim() === '確認済') : (String(cVals[i][5]).trim() === '確認済');
+      const cImg = isLegacy ? (cVals[i][7] || '') : (cVals[i][6] || '');
+
+      if (cSender === 'office' && chatMessages.some((x) => x.id === cId)) continue;
+      if (cSender === 'office' && !cConf) unreadCount++;
+
+      chatMessages.push({
+        id: cId,
+        sender: cSender,
+        text: cText,
+        time: cTime,
+        confirmed: (cSender === 'driver') ? true : cConf,
+        imageData: cImg
+      });
+    }
+  }
+
+  return {
+    dispatchMemo: dispatchMemo,
+    chatMessages: chatMessages,
+    unreadCount: unreadCount
+  };
+}
+
+/**
+ * 伝言を「確認済」へ更新
+ */
+function confirmMemoInSheet_(ss1, carIdx, memoId) {
+  const carStr = String(carIdx);
+  const nowStr = Utilities.formatDate(new Date(), 'Asia/Tokyo', 'HH:mm');
+  const memoSheet = ss1.getSheetByName(MEMO_SHEET_NAME);
+  if (memoSheet && memoSheet.getLastRow() >= 2) {
+    const vals = memoSheet.getRange(2, 1, memoSheet.getLastRow() - 1, 6).getDisplayValues();
+    for (let i = 0; i < vals.length; i++) {
+      if (String(vals[i][0]).trim() === carStr) {
+        const rowId = String(vals[i][1]).trim() || String(vals[i][5]).trim();
+        if (!memoId || rowId === memoId) {
+          memoSheet.getRange(i + 2, 5).setValue('確認済');
+          memoSheet.getRange(i + 2, 6).setValue(nowStr);
+        }
+      }
+    }
+  }
+}
+
+/**
+ * ドライバーからの返信をチャット履歴シートへ追記
+ */
+function appendDriverChatToSheet_(ss1, carIdx, messageText, imageData, sentAt) {
+  let chatSheet = ss1.getSheetByName(CHAT_SHEET_NAME);
+  if (!chatSheet) {
+    chatSheet = ss1.insertSheet(CHAT_SHEET_NAME);
+    chatSheet.appendRow(['号車', 'メッセージID', '送信者', '本文', '送信時刻', '確認状態', '画像データ']);
+  }
+  const msgId = 'DRV_' + Date.now();
+  const timeStr = sentAt || Utilities.formatDate(new Date(), 'Asia/Tokyo', 'HH:mm');
+  chatSheet.appendRow([String(carIdx), msgId, 'driver', messageText, timeStr, '確認済', imageData || '']);
+}
+
+/**
+ * 事務所サイドバーからの伝言送信
+ */
+function sendOfficeMemoFromSidebar(targetCarRaw, messageText) {
+  const msg = String(messageText || '').trim();
+  if (!msg) return { status: 'error', message: 'メッセージを入力してください' };
+
+  const ss1 = getCourse1ParentSpreadsheet_();
+  let memoSheet = ss1.getSheetByName(MEMO_SHEET_NAME);
+  if (!memoSheet) {
+    memoSheet = ss1.insertSheet(MEMO_SHEET_NAME);
+    memoSheet.appendRow(['号車', '伝言ID', 'メッセージ', '送信時刻', '確認状態', '確認時刻']);
+  }
+
+  const now = new Date();
+  const sentAt = Utilities.formatDate(now, 'Asia/Tokyo', 'HH:mm');
+  const baseId = 'OFF_' + now.getTime();
+  const targetStr = String(targetCarRaw || 'ALL').trim();
+
+  if (targetStr === 'ALL') {
+    const rows = [];
+    for (let c = 0; c <= 34; c++) {
+      rows.push([String(c), baseId + '_' + c, msg, sentAt, '未確認', '']);
+    }
+    memoSheet.getRange(memoSheet.getLastRow() + 1, 1, rows.length, 6).setValues(rows);
+  } else {
+    const carNum = parseInt(targetStr, 10);
+    if (isNaN(carNum) || carNum < 0 || carNum > 34) {
+      return { status: 'error', message: '号車指定が不正です' };
+    }
+    memoSheet.appendRow([String(carNum), baseId + '_' + carNum, msg, sentAt, '未確認', '']);
+  }
+
+  return { status: 'ok', message: '送信しました' };
+}
+
+/**
+ * サイドバー上の1件削除
+ */
+function deleteSingleMemoFromSidebar(memoIdRaw) {
+  const targetId = String(memoIdRaw || '').trim();
+  if (!targetId) return { status: 'error' };
+
+  const ss1 = getCourse1ParentSpreadsheet_();
+  const baseMatch = targetId.match(/^(OFF_\d+)_\d+$/);
+  const basePrefix = baseMatch ? baseMatch[1] + '_' : '';
+
+  const memoSheet = ss1.getSheetByName(MEMO_SHEET_NAME);
+  if (memoSheet && memoSheet.getLastRow() >= 2) {
+    const lastRow = memoSheet.getLastRow();
+    const vals = memoSheet.getRange(2, 1, lastRow - 1, 6).getDisplayValues();
+    for (let i = vals.length - 1; i >= 0; i--) {
+      const rowId = String(vals[i][1]).trim() || String(vals[i][5]).trim();
+      if (rowId === targetId || (basePrefix && rowId.indexOf(basePrefix) === 0)) {
+        memoSheet.deleteRow(i + 2);
+      }
+    }
+  }
+
+  const chatSheet = ss1.getSheetByName(CHAT_SHEET_NAME);
+  if (chatSheet && chatSheet.getLastRow() >= 2) {
+    const lastRow = chatSheet.getLastRow();
+    const vals = chatSheet.getRange(2, 1, lastRow - 1, 3).getDisplayValues();
+    for (let i = vals.length - 1; i >= 0; i--) {
+      const col0 = String(vals[i][0]).trim();
+      const col1 = String(vals[i][1]).trim();
+      if (col0 === targetId || col1 === targetId || (basePrefix && (col0.indexOf(basePrefix) === 0 || col1.indexOf(basePrefix) === 0))) {
+        chatSheet.deleteRow(i + 2);
+      }
+    }
+  }
+
+  return { status: 'ok' };
+}
+
+/**
+ * 2便側サイドバーの定期ポーリング（伝言＋ドライバー返信＋2便シート更新検知）
+ */
+function pollSidebarStatus(selectedCarRaw) {
+  const ss1 = getCourse1ParentSpreadsheet_();
+  const memos = [];
+  const seenKeys = {};
+  const filterCar = (selectedCarRaw && selectedCarRaw !== 'ALL') ? String(selectedCarRaw).trim() : 'ALL';
+
+  const memoSheet = ss1.getSheetByName(MEMO_SHEET_NAME);
+  if (memoSheet && memoSheet.getLastRow() >= 2) {
+    const vals = memoSheet.getRange(2, 1, memoSheet.getLastRow() - 1, 6).getDisplayValues();
+    for (let i = vals.length - 1; i >= 0; i--) {
+      const carStr = String(vals[i][0]).trim();
+      if (filterCar !== 'ALL' && carStr !== filterCar) continue;
+      const isV17Row = (String(vals[i][1]).indexOf('OFF_') === 0 || String(vals[i][1]).indexOf('M_') === 0);
+      const mId = isV17Row ? String(vals[i][1]).trim() : String(vals[i][5]).trim();
+      const mText = isV17Row ? String(vals[i][2]) : String(vals[i][1]);
+      const mSentAt = isV17Row ? String(vals[i][3]) : String(vals[i][2]);
+      const mConfirmed = isV17Row ? (String(vals[i][4]).trim() === '確認済') : (String(vals[i][3]).trim() === '確認済');
+
+      const baseMatch = mId.match(/^(OFF_\d+)_\d+$/);
+      if (baseMatch && filterCar === 'ALL') {
+        const bKey = 'B_' + baseMatch[1];
+        if (seenKeys[bKey]) continue;
+        seenKeys[bKey] = true;
+        memos.push({
+          car: '全',
+          memoId: mId,
+          text: mText,
+          sentAt: mSentAt,
+          confirmed: mConfirmed,
+          isDriverReply: false
+        });
+      } else {
+        const carKey = 'C_' + carStr + '_' + mId;
+        if (seenKeys[carKey]) continue;
+        seenKeys[carKey] = true;
+        memos.push({
+          car: carStr,
+          memoId: mId,
+          text: mText,
+          sentAt: mSentAt,
+          confirmed: mConfirmed,
+          isDriverReply: false
+        });
+      }
+      if (memos.length >= 25) break;
+    }
+  }
+
+  // ドライバーからの返信（チャット履歴シート）も取得して表示
+  const chatSheet = ss1.getSheetByName(CHAT_SHEET_NAME);
+  if (chatSheet && chatSheet.getLastRow() >= 2) {
+    const cCols = Math.max(7, chatSheet.getLastColumn());
+    const cVals = chatSheet.getRange(2, 1, chatSheet.getLastRow() - 1, cCols).getDisplayValues();
+    for (let i = cVals.length - 1; i >= 0; i--) {
+      const isLegacy = (String(cVals[i][0]).indexOf('OFF_') === 0 || String(cVals[i][0]).indexOf('DRV_') === 0 || String(cVals[i][0]).indexOf('M_') === 0);
+      const cId = isLegacy ? String(cVals[i][0]).trim() : String(cVals[i][1]).trim();
+      const cCar = isLegacy ? String(cVals[i][1]).trim() : String(cVals[i][0]).trim();
+      const cSender = String(cVals[i][2]).trim();
+      const cText = String(cVals[i][3]);
+      const cTime = isLegacy ? String(cVals[i][5] || cVals[i][4]) : String(cVals[i][4]);
+      const cImg = isLegacy ? (cVals[i][7] || '') : (cVals[i][6] || '');
+
+      if (cSender !== 'driver') continue;
+      if (filterCar !== 'ALL' && cCar !== filterCar) continue;
+      const dKey = 'D_' + cCar + '_' + cId;
+      if (seenKeys[dKey]) continue;
+      seenKeys[dKey] = true;
+
+      memos.unshift({
+        car: cCar,
+        memoId: cId,
+        text: cText || '（写真が届きました）',
+        sentAt: cTime,
+        confirmed: true,
+        isDriverReply: true,
+        imageData: cImg
+      });
+      if (memos.length >= 30) break;
+    }
+  }
+
+  let sheetHash = '';
+  let latestCell = null;
+  try {
+    const props = PropertiesService.getScriptProperties();
+    const prevCellsJson = props.getProperty('BIN2_FILLED_CELLS_JSON') || '{}';
+    const prevCellsMap = JSON.parse(prevCellsJson);
+    const currentCellsMap = {};
+
+    const nowEff = getEffectiveDeliveryDate(new Date());
+    const dateStr = nowEff.getFullYear() + '-' + String(nowEff.getMonth() + 1).padStart(2, '0') + '-' + String(nowEff.getDate()).padStart(2, '0');
+    const ss2 = getSpreadsheetForCourse('2', dateStr);
+    const shName = (nowEff.getMonth() + 1) + '/' + nowEff.getDate();
+    const sh = ss2.getSheetByName(shName);
+    if (sh && sh.getLastRow() >= 4) {
+      const disp = sh.getRange(1, 1, sh.getLastRow(), Math.max(15, sh.getLastColumn())).getDisplayValues();
+      let filledCount = 0;
+      for (let r = 0; r < disp.length; r++) {
+        if (String(disp[r][2]).replace(/\s+/g, '') === '実店着') {
+          const topRow1Based = Math.max(1, r - 1);
+          for (let c = 3; c < disp[r].length; c++) {
+            const v = String(disp[r][c]).trim();
+            if (v) {
+              filledCount++;
+              const cellKey = shName + '_R' + topRow1Based + '_C' + (c + 1);
+              currentCellsMap[cellKey] = v;
+              if (!prevCellsMap[cellKey]) {
+                latestCell = {
+                  sheetName: shName,
+                  topRow: topRow1Based,
+                  col: c + 1
+                };
+              }
+            }
+          }
+        }
+      }
+      sheetHash = shName + '_' + filledCount;
+      props.setProperty('BIN2_FILLED_CELLS_JSON', JSON.stringify(currentCellsMap));
+      if (latestCell && prevCellsJson !== '{}') {
+        const targetSh = ss2.getSheetByName(latestCell.sheetName);
+        if (targetSh) {
+          targetSh.activate();
+          targetSh.getRange(latestCell.topRow, latestCell.col, 4, 1).activate();
+        }
+      }
+    }
+  } catch (e) {}
+
+  return {
+    memos: memos,
+    sheetHash: sheetHash,
+    latestCell: latestCell
+  };
+}
+
+function getOfficeSidebarHtml_() {
+  return `<!DOCTYPE html>
 <html lang="ja">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="店着管理" />
-  <meta name="theme-color" content="#0f172a" />
-  <link id="app-apple-touch-icon" rel="apple-touch-icon" sizes="180x180" href="" />
-  <link id="app-favicon" rel="icon" type="image/png" href="" />
-  <title>店着管理</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet">
   <style>
-    html, body {
-      max-width: 100%;
-      overflow-x: hidden;
-      overscroll-behavior-x: none;
-      position: relative;
-    }
-    body {
-      font-family: 'Inter', 'Noto Sans JP', -apple-system, BlinkMacSystemFont, sans-serif;
-      -webkit-tap-highlight-color: transparent;
-      user-select: none;
-      background-color: #f1f5f9;
-    }
-    .tabular-nums {
-      font-variant-numeric: tabular-nums;
-    }
-    select.clean-select {
-      appearance: none;
-      -webkit-appearance: none;
-      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%2327272a' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
-      background-repeat: no-repeat;
-      background-position: right 0.9rem center;
-      background-size: 1rem;
-    }
-    /* iPhoneタイマー風 ドラムロール（ピッカーホイール） */
-    .wheel-viewport {
-      position: relative;
-      height: 168px;
-      overflow: hidden;
-      touch-action: none;
-      user-select: none;
-      -webkit-user-select: none;
-      cursor: grab;
-    }
-    .wheel-viewport:active {
-      cursor: grabbing;
-    }
-    .wheel-mask {
-      position: absolute;
-      inset: 0;
-      pointer-events: none;
-      z-index: 20;
-      background: linear-gradient(
-        to bottom,
-        rgba(255, 255, 255, 0.96) 0%,
-        rgba(255, 255, 255, 0.72) 22%,
-        rgba(255, 255, 255, 0.0) 38%,
-        rgba(255, 255, 255, 0.0) 62%,
-        rgba(255, 255, 255, 0.72) 78%,
-        rgba(255, 255, 255, 0.96) 100%
-      );
-    }
-    .wheel-highlight-bar {
-      position: absolute;
-      left: 8px;
-      right: 8px;
-      top: 50%;
-      height: 44px;
-      transform: translateY(-50%);
-      border-radius: 14px;
-      background: rgba(241, 245, 249, 0.85);
-      border-top: 1px solid rgba(203, 213, 225, 0.8);
-      border-bottom: 1px solid rgba(203, 213, 225, 0.8);
-      pointer-events: none;
-      z-index: 5;
-    }
-    .wheel-reel {
-      position: relative;
-      z-index: 10;
-      will-change: transform;
-    }
-    .wheel-item {
-      height: 44px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 1.55rem;
-      font-weight: 800;
-      color: #a1a1aa;
-      transition: color 0.12s ease;
-    }
-    .wheel-item.is-selected {
-      color: #18181b;
-      font-size: 1.85rem;
-      font-weight: 900;
-    }
-    /* LINE風吹き出しのしっぽデザイン（上部からカーブして尖る本物のLINE形状） */
-    .line-bubble-office {
-      position: relative;
-      border-radius: 18px;
-      margin-left: 8px;
-    }
-    .line-bubble-office::before {
-      content: '';
-      position: absolute;
-      left: -8px;
-      top: 0px;
-      width: 16px;
-      height: 16px;
-      background: #ffffff;
-      border-bottom-left-radius: 16px;
-    }
-    .line-bubble-office::after {
-      content: '';
-      position: absolute;
-      left: -12px;
-      top: -2px;
-      width: 12px;
-      height: 12px;
-      background: #c7d6ec;
-      border-bottom-right-radius: 12px;
-    }
-    .line-bubble-driver {
-      position: relative;
-      border-radius: 18px;
-      margin-right: 8px;
-    }
-    .line-bubble-driver::before {
-      content: '';
-      position: absolute;
-      right: -8px;
-      top: 0px;
-      width: 16px;
-      height: 16px;
-      background: #2563eb;
-      border-bottom-right-radius: 16px;
-    }
-    .line-bubble-driver::after {
-      content: '';
-      position: absolute;
-      right: -12px;
-      top: -2px;
-      width: 12px;
-      height: 12px;
-      background: #c7d6ec;
-      border-bottom-left-radius: 12px;
-    }
-    /* オープニング（オンボーディング）専用スタイル（既存UIに一切干渉しない独立レイヤー） */
-    #onboarding-overlay {
-      transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1), transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
-    }
-    #onboarding-overlay.is-closing {
-      opacity: 0;
-      transform: scale(1.03);
-      pointer-events: none;
-    }
-    .onboarding-accent-serif {
-      font-family: Georgia, 'Times New Roman', serif;
-      font-style: italic;
-    }
-    html.is-onboarding-dismissed #onboarding-overlay {
-      display: none !important;
-    }
-    @keyframes popInBounce {
-      0% { opacity: 0; transform: scale(0.84) translateY(18px); }
-      70% { opacity: 1; transform: scale(1.02) translateY(-2px); }
-      100% { opacity: 1; transform: scale(1) translateY(0); }
-    }
-    @keyframes urgentPulseRing {
-      0%, 100% { box-shadow: 0 0 0 0 rgba(225, 29, 72, 0.45); }
-      50% { box-shadow: 0 0 0 12px rgba(225, 29, 72, 0); }
-    }
-    .urgent-card-enter {
-      animation: popInBounce 0.36s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-    }
-    .urgent-icon-pulse {
-      animation: urgentPulseRing 1.8s infinite;
-    }
-    ::-webkit-scrollbar {
-      width: 0px;
-      background: transparent;
-    }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    body { margin: 0; padding: 12px; background: #0f172a; color: #f8fafc; }
+    .panel { background: #1e293b; border: 1px solid #334155; border-radius: 14px; padding: 12px; margin-bottom: 12px; }
+    .title { font-size: 13px; font-weight: 900; color: #38bdf8; margin-bottom: 8px; display: flex; align-items: center; justify-content: space-between; }
+    select, textarea { width: 100%; background: #0f172a; color: #f8fafc; border: 1px solid #475569; border-radius: 10px; padding: 8px 10px; font-size: 13px; font-weight: 700; margin-bottom: 8px; }
+    textarea { min-height: 76px; resize: vertical; }
+    .btn-send { width: 100%; background: #2563eb; color: #fff; border: none; border-radius: 10px; padding: 10px; font-size: 13px; font-weight: 900; cursor: pointer; }
+    .btn-send:hover { background: #1d4ed8; }
+    .memo-card { background: #0f172a; border: 1px solid #334155; border-radius: 12px; padding: 10px; }
+    .memo-card.is-driver-reply { border-color: #3b82f6; background: #16233b; }
+    .memo-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 6px; }
+    .memo-car { font-size: 11px; font-weight: 900; color: #94a3b8; }
+    .memo-actions { display: flex; align-items: center; gap: 4px; }
+    .badge-unconfirmed { background: #b91c1c; color: #ffffff; border: 1px solid #fca5a5; font-size: 11px; font-weight: 900; padding: 2px 8px; border-radius: 999px; }
+    .badge-confirmed { background: #059669; color: #ffffff; border: 1px solid #6ee7b7; font-size: 11px; font-weight: 900; padding: 2px 8px; border-radius: 999px; }
+    .badge-driver-reply { background: #2563eb; color: #ffffff; border: 1px solid #93c5fd; font-size: 11px; font-weight: 900; padding: 2px 8px; border-radius: 999px; }
+    .memo-body { font-size: 12px; font-weight: 700; color: #f1f5f9; line-height: 1.45; overflow-wrap: anywhere; word-break: break-word; }
+    .memo-photo { width: 100%; max-height: 140px; object-fit: cover; border-radius: 8px; margin-top: 6px; border: 1px solid #334155; }
+    .btn-delete-one { background: #334155; color: #e2e8f0; border: none; border-radius: 6px; padding: 2px 6px; font-size: 10px; font-weight: 800; cursor: pointer; }
+    .btn-delete-one:hover { background: #dc2626; color: #fff; }
+    #memoStatusList { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; max-height: 460px; overflow-y: auto; padding-right: 2px; resize: vertical; }
   </style>
-  <script>
-    (function () {
-      try {
-        var isReloading = sessionStorage.getItem('store_arrival_reloading') === '1' || window.location.search.indexOf('reloading=1') !== -1;
-        var dismissedInSession = sessionStorage.getItem('store_arrival_onboarding_session_done') === '1';
-        if (dismissedInSession || isReloading) {
-          document.documentElement.classList.add('is-onboarding-dismissed');
-        }
-      } catch (e) {}
-    })();
-  </script>
 </head>
-<body class="text-slate-900 min-h-screen flex justify-center overflow-x-hidden">
-
-  <!-- 0. オープニング画面（オンボーディング1画面目・独立レイヤー） -->
-  <div id="onboarding-overlay" class="fixed inset-0 z-[100] flex flex-col justify-end max-w-md mx-auto bg-[#071120] text-white overflow-hidden select-none">
-    <img src="./opening-bg.jpg" alt="" class="absolute inset-0 w-full h-full object-cover object-top pointer-events-none" />
-    <div class="absolute inset-x-0 bottom-0 h-[44%] pointer-events-none bg-gradient-to-t from-[#03070e]/92 via-[#040a14]/55 to-transparent"></div>
-    <div id="onboarding-step-1" class="relative z-10 px-7 pb-[calc(2rem+env(safe-area-inset-bottom))] flex flex-col">
-      <h2 class="text-[2.35rem] leading-[1.08] font-black tracking-tight text-white drop-shadow-[0_3px_14px_rgba(0,0,0,0.85)]">
-        Distribution<br>
-        <span class="onboarding-accent-serif font-bold text-[#3EE6A8] text-[2.45rem] tracking-normal drop-shadow-[0_3px_14px_rgba(0,0,0,0.85)]">Arrival<br>Manager</span>
-      </h2>
-      <p class="mt-3.5 text-[14px] leading-[1.6] font-semibold text-white/95 max-w-[310px] drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)]">
-        Smart arrival tracking and instant office dispatch support for every driver.
-      </p>
-      <button type="button" id="onboarding-go-started-btn" class="mt-6 w-full py-4 rounded-2xl bg-[#3EE6A8] hover:bg-[#34d69a] active:scale-[0.985] text-[#051811] font-extrabold text-[16px] tracking-wide shadow-[0_10px_28px_rgba(0,0,0,0.5)] transition">
-        Go started
-      </button>
-    </div>
+<body>
+  <div class="panel">
+    <div class="title">📢 ドライバーへ緊急伝言を送信</div>
+    <select id="targetCarSelect">
+      <option value="ALL">全号車（0号車〜34号車）へ一斉送信</option>
+    </select>
+    <textarea id="memoInput" placeholder="例：2店舗目の納品先が変更になりました。確認後OKを押してください。"></textarea>
+    <button type="button" class="btn-send" id="sendBtn" onclick="sendMemo()">送信する</button>
   </div>
 
-  <!-- モバイルアプリシェル -->
-  <div class="w-full max-w-md bg-[#F8FAFC] min-h-screen flex flex-col relative shadow-[0_0_50px_rgba(15,23,42,0.08)] overflow-x-hidden">
-
-    <!-- 1. ミニマル・トップナビゲーション -->
-    <header class="sticky top-0 z-30 bg-[#F8FAFC]/85 backdrop-blur-xl px-5 pt-4 pb-3 border-b border-slate-200/60">
-      <div class="flex items-center justify-between gap-2">
-        <div class="flex items-center gap-2.5 min-w-0">
-          <div id="car-badge-box" class="w-11 h-11 rounded-2xl bg-slate-900 text-white flex flex-col items-center justify-center shadow-sm shrink-0">
-            <span class="text-[9px] font-bold tracking-widest text-slate-400 uppercase leading-none">CAR</span>
-            <span id="fixed-car-num" class="text-lg font-black tabular-nums leading-tight">--</span>
-          </div>
-          <div class="min-w-0">
-            <div class="flex items-center gap-1.5 whitespace-nowrap">
-              <h1 id="fixed-car-label" class="text-lg font-black tracking-tight text-slate-900 leading-none whitespace-nowrap shrink-0">--号車</h1>
-              <!-- 運行携帯（?admin=1）専用：タップで号車選択パネルを開くボタン -->
-              <button type="button" id="admin-car-switcher-btn" class="hidden items-center gap-1 bg-violet-100 active:bg-violet-200 text-violet-950 border border-violet-300 rounded-xl px-2.5 py-1 text-xs font-black shadow-2xs transition whitespace-nowrap shrink-0">
-                <span id="admin-car-btn-label">0号車</span>
-                <svg class="w-3.5 h-3.5 text-violet-700" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"/></svg>
-              </button>
-              <span id="gas-status-pill" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/70 text-slate-600 shrink-0 whitespace-nowrap">
-                <span id="gas-status-dot" class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
-                <span id="gas-status-text">デモ表示</span>
-              </span>
-            </div>
-            <div class="flex items-center gap-2 mt-1 text-xs font-semibold text-slate-500 tabular-nums whitespace-nowrap">
-              <span id="clock-display">--:--</span>
-              <span class="text-slate-300">•</span>
-              <span id="fixed-course-summary" class="truncate max-w-[155px]">-- / --コース</span>
-            </div>
-          </div>
-        </div>
-
-        <div class="flex items-center gap-1.5 shrink-0">
-          <button type="button" id="reload-sheet-btn" title="最新データ読込" class="w-10 h-10 rounded-full bg-white border border-slate-200/80 shadow-2xs active:scale-95 flex items-center justify-center text-slate-700 hover:text-blue-600 transition">
-            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/>
-              <path d="M21 3v5h-5"/>
-            </svg>
-          </button>
-          <button type="button" id="open-gas-modal-btn" title="GAS連携設定" class="w-10 h-10 rounded-full bg-white border border-slate-200/80 shadow-2xs active:scale-95 flex items-center justify-center text-slate-700 hover:text-blue-600 transition">
-            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="12" cy="12" r="3"/>
-              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
-            </svg>
-          </button>
-        </div>
-      </div>
-
-      <!-- 便切替ピル・セグメントコントロール -->
-      <div id="course-tabs-grid" class="mt-3.5 bg-slate-200/70 p-1 rounded-2xl grid grid-cols-2 gap-1">
-        <button type="button" id="tab-course-1" class="py-2 px-3 rounded-xl text-xs font-extrabold transition-all flex items-center justify-center gap-1.5 bg-white text-slate-900 shadow-xs">
-          <span>1便</span>
-          <span id="tab-course-1-code" class="text-blue-600 font-black">100コース</span>
-        </button>
-        <button type="button" id="tab-course-2" class="py-2 px-3 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 text-slate-500 hover:text-slate-800">
-          <span>2便</span>
-          <span id="tab-course-2-code" class="font-extrabold">200コース</span>
-        </button>
-      </div>
-    </header>
-
-    <!-- 2. ダッシュボード・サマリー -->
-    <section class="px-5 pt-4 pb-2">
-      <div class="bg-white rounded-3xl p-4 shadow-[0_4px_20px_rgba(15,23,42,0.03)] border border-slate-100">
-        <div class="flex items-center justify-between">
-          <div>
-            <div class="text-[11px] font-bold text-slate-400">配送稼働日</div>
-            <div class="flex items-center gap-1.5 mt-0.5">
-              <button type="button" id="prev-day-btn" class="w-7 h-7 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 flex items-center justify-center text-slate-700 font-black text-xs transition">◀</button>
-              <span id="delivery-date-label" class="text-base font-black text-slate-900 tabular-nums px-1">--/--(-)</span>
-              <button type="button" id="next-day-btn" class="w-7 h-7 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 flex items-center justify-center text-slate-700 font-black text-xs transition">▶</button>
-            </div>
-          </div>
-
-          <div class="text-right">
-            <div class="text-[11px] font-bold text-slate-400">完了進捗</div>
-            <div class="text-lg font-black text-slate-900 tabular-nums mt-0.5">
-              <span id="progress-done" class="text-blue-600">0</span><span class="text-slate-300 mx-0.5">/</span><span id="progress-total">0</span>
-              <span class="text-xs font-bold text-slate-400 ml-0.5">店舗</span>
-            </div>
-          </div>
-        </div>
-
-        <div class="mt-3 w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
-          <div id="progress-bar-fill" class="h-full bg-blue-600 rounded-full transition-all duration-500 ease-out" style="width: 0%;"></div>
-        </div>
-      </div>
-    </section>
-
-    <!-- 3. タイムライン形式・配送ルート一覧 -->
-    <main class="flex-1 px-5 pt-2 pb-28">
-      <div id="route-sub-header" class="flex items-center justify-between px-1 mb-2.5">
-        <span id="active-course-title" class="text-xs font-extrabold text-slate-400 tracking-wider uppercase">ROUTE • 1便（100コース）</span>
-        <span id="route-tap-hint" class="text-[11px] font-semibold text-slate-400">タップして店着入力</span>
-      </div>
-
-      <div id="store-list-container" class="relative space-y-3"></div>
-    </main>
-
-    <!-- 4. フローティング・ボトムバー -->
-    <div class="fixed bottom-4 left-0 right-0 z-20 flex justify-center px-5 pointer-events-none">
-      <div class="w-full max-w-md flex items-center justify-between bg-slate-900/95 backdrop-blur-md text-white px-4 py-3 rounded-2xl shadow-[0_12px_30px_rgba(15,23,42,0.22)] pointer-events-auto">
-        <button type="button" id="open-history-btn" class="bg-white/15 hover:bg-white/25 active:scale-95 text-white text-xs font-extrabold px-3.5 py-2 rounded-xl transition flex items-center gap-2">
-          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
-          <span>送信履歴を見る</span>
-          <span id="history-count" class="bg-slate-600 text-white text-[11px] font-black px-1.5 py-0.2 rounded-md tabular-nums">0</span>
-        </button>
-        <button type="button" id="open-chat-screen-btn" class="bg-blue-600 hover:bg-blue-500 active:scale-95 text-white text-xs font-extrabold px-3.5 py-2 rounded-xl transition flex items-center gap-1.5 shadow-xs">
-          <span>新着メッセージ</span>
-          <span id="chat-unread-count" class="bg-rose-500 text-white text-[11px] font-black px-1.5 py-0.2 rounded-md tabular-nums">0</span>
-        </button>
-      </div>
+  <div class="panel">
+    <div class="title">
+      <span>📨 送信状況 ＆ ドライバー返信</span>
+      <span id="liveDot" style="font-size:10px;color:#34d399;">● 自動監視中</span>
     </div>
-
-    <!-- 5. モーダル1：店着時間を入力する画面（シックな白デザイン） -->
-    <div id="arrival-modal" class="fixed inset-0 bg-zinc-950/35 backdrop-blur-xs z-40 hidden items-end sm:items-center justify-center p-0 sm:p-4">
-      <div class="bg-[#FCFCFD] w-full max-w-md rounded-t-[2rem] sm:rounded-[2rem] p-6 shadow-[0_20px_50px_rgba(24,24,27,0.16)] border-t sm:border border-zinc-200/80 space-y-5 animate-modal-in max-h-[92vh] overflow-y-auto">
-        <div class="w-10 h-1 bg-zinc-200 rounded-full mx-auto -mt-2 mb-1 sm:hidden"></div>
-
-        <div class="flex items-start justify-between gap-3">
-          <div>
-            <div class="flex items-center gap-2 mb-1">
-              <span id="modal-store-badge" class="text-[11px] font-extrabold text-zinc-700 bg-zinc-100 border border-zinc-200/80 px-2.5 py-0.5 rounded-full">1便 • 1店舗目</span>
-              <span id="modal-last-badge" class="hidden text-[11px] font-extrabold text-emerald-800 bg-emerald-50 border border-emerald-200/80 px-2.5 py-0.5 rounded-full">最終店舗</span>
-            </div>
-            <h2 id="modal-store-name" class="text-2xl font-black text-zinc-900 tracking-tight leading-snug">店舗名</h2>
-            <div class="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs font-semibold text-zinc-400 mt-1 tabular-nums">
-              <span>予定定時 <span id="modal-scheduled-time" class="text-zinc-800 font-extrabold">--:--</span></span>
-              <span id="modal-avg-time-wrap" class="hidden text-blue-600 font-extrabold">直近平均 <span id="modal-avg-time">--:--</span></span>
-            </div>
-          </div>
-          <button type="button" id="close-arrival-modal-btn" class="w-9 h-9 rounded-full bg-white border border-zinc-200/90 text-zinc-500 hover:text-zinc-800 active:scale-95 flex items-center justify-center shrink-0 shadow-2xs">✕</button>
-        </div>
-
-        <div class="space-y-2.5">
-          <div class="flex items-center justify-between px-1">
-            <span class="text-xs font-extrabold text-zinc-500">到着時刻（24時間制）</span>
-            <button type="button" id="set-now-btn" class="text-xs font-extrabold text-zinc-800 bg-white border border-zinc-200/90 hover:bg-zinc-50 active:scale-95 px-3 py-1.5 rounded-full transition shadow-2xs">現在時刻をセット</button>
-          </div>
-
-          <div class="bg-white rounded-3xl px-3 py-2.5 border border-zinc-200/85 shadow-[0_2px_12px_rgba(24,24,27,0.04)] relative">
-            <div class="grid grid-cols-11 items-center">
-              <!-- 時 (HOUR) ドラムリール -->
-              <div class="col-span-5 flex flex-col items-center">
-                <span class="text-[10px] font-extrabold text-zinc-400 tracking-wider mb-0.5">時 (HOUR)</span>
-                <div id="wheel-hour-viewport" class="wheel-viewport w-full rounded-2xl">
-                  <div class="wheel-highlight-bar"></div>
-                  <div id="wheel-hour-reel" class="wheel-reel"></div>
-                  <div class="wheel-mask"></div>
-                </div>
-              </div>
-
-              <!-- 中央コロン -->
-              <div class="col-span-1 flex flex-col items-center justify-center pt-4">
-                <span class="text-2xl font-black text-zinc-800 pb-1">:</span>
-              </div>
-
-              <!-- 分 (MIN) ドラムリール -->
-              <div class="col-span-5 flex flex-col items-center">
-                <span class="text-[10px] font-extrabold text-zinc-400 tracking-wider mb-0.5">分 (MIN)</span>
-                <div id="wheel-minute-viewport" class="wheel-viewport w-full rounded-2xl">
-                  <div class="wheel-highlight-bar"></div>
-                  <div id="wheel-minute-reel" class="wheel-reel"></div>
-                  <div class="wheel-mask"></div>
-                </div>
-              </div>
-            </div>
-            <!-- 値保持用の隠しinput -->
-            <input type="hidden" id="select-hour" value="00" />
-            <input type="hidden" id="select-minute" value="00" />
-          </div>
-
-          <div id="modal-diff-preview" class="py-3 px-4 rounded-2xl bg-emerald-100/75 text-emerald-900 text-center font-extrabold text-xs tabular-nums transition-colors">
-            定時との差：±0分
-          </div>
-
-          <div class="flex flex-col gap-3">
-            <button type="button" id="submit-arrival-btn" class="w-full py-4 rounded-2xl bg-sky-200/70 hover:bg-sky-200/90 backdrop-blur-xs active:scale-[0.99] text-sky-900 font-black text-base transition">
-              入力時間を送信
-            </button>
-            <div class="grid grid-cols-2 gap-2.5">
-              <button type="button" id="submit-holiday-btn" class="w-full py-3 rounded-2xl bg-amber-100/80 hover:bg-amber-100 active:scale-[0.99] text-amber-900 font-extrabold text-xs transition">
-                休業
-              </button>
-              <button type="button" id="submit-extra-btn" class="w-full py-3 rounded-2xl bg-violet-100/80 hover:bg-violet-100 active:scale-[0.99] text-violet-900 font-extrabold text-xs transition">
-                臨時便
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- 6. モーダル2：GAS連携モーダル -->
-    <div id="gas-modal" class="fixed inset-0 bg-zinc-950/35 backdrop-blur-xs z-40 hidden items-end sm:items-center justify-center p-0 sm:p-4">
-      <div class="bg-[#FCFCFD] w-full max-w-md rounded-t-[2rem] sm:rounded-[2rem] p-6 shadow-2xl border border-zinc-200/80 space-y-4 max-h-[90vh] overflow-y-auto animate-modal-in">
-        <div class="flex items-center justify-between">
-          <div>
-            <h2 class="text-base font-black text-zinc-900">GAS スプレッドシート連携</h2>
-            <p class="text-[11px] font-semibold text-zinc-400">接続先URLを設定します</p>
-          </div>
-          <button type="button" id="close-gas-modal-btn" class="w-8 h-8 rounded-full bg-white border border-zinc-200 text-zinc-500 flex items-center justify-center">✕</button>
-        </div>
-
-        <div class="space-y-3">
-          <div>
-            <label class="block text-[11px] font-extrabold text-zinc-600 mb-1">GAS ウェブアプリURL</label>
-            <input type="url" id="gas-url-input" placeholder="https://script.google.com/macros/s/..." class="w-full bg-white border border-zinc-200 rounded-xl px-3.5 py-2.5 text-xs font-mono text-zinc-800 focus:border-zinc-900 focus:outline-none" />
-          </div>
-
-          <button type="button" id="save-gas-url-btn" class="w-full py-3 rounded-xl bg-zinc-900 active:scale-[0.99] text-white font-extrabold text-xs shadow-xs transition">
-            接続を保存してデータ読込
-          </button>
-
-          <div class="pt-1">
-            <label class="block text-[11px] font-extrabold text-zinc-600 mb-1">運行携帯 電話番号（電話マーク発信先）</label>
-            <input type="tel" id="office-phone-input" placeholder="090-0000-0000" class="w-full bg-white border border-zinc-200 rounded-xl px-3.5 py-2.5 text-sm font-mono font-bold text-zinc-800 focus:border-zinc-900 focus:outline-none" />
-          </div>
-        </div>
-
-        <!-- ★追加：他端末導入用の号車別QRコード発行セクション -->
-        <div class="border-t border-zinc-200/80 pt-4 space-y-3">
-          <div>
-            <h3 class="text-sm font-black text-zinc-900">他端末導入用 QRコード発行</h3>
-            <p class="text-[11px] font-semibold text-zinc-400">号車を選んでQRコードをカメラで読み取ると、初期設定なしで自動接続されます</p>
-          </div>
-          <div class="flex items-center gap-2">
-            <select id="qr-car-select" class="clean-select flex-1 bg-white border border-zinc-200 rounded-xl px-3.5 py-2.5 text-sm font-black text-zinc-900 focus:border-zinc-900 focus:outline-none"></select>
-            <button type="button" id="generate-qr-btn" class="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-extrabold text-xs shadow-xs transition shrink-0">
-              QR表示
-            </button>
-          </div>
-          <div id="qr-preview-box" class="hidden bg-white border border-zinc-200/90 rounded-2xl p-4 flex flex-col items-center text-center space-y-2.5 shadow-2xs">
-            <div id="qr-target-label" class="text-sm font-black text-zinc-900">15号車 専用QRコード</div>
-            <div id="qr-code-canvas" class="w-48 h-48 rounded-xl border border-zinc-100 bg-white p-2 flex items-center justify-center"></div>
-            <div id="qr-url-text" class="w-full bg-zinc-50 border border-zinc-200 rounded-lg px-2.5 py-1.5 text-[10px] font-mono text-zinc-600 break-all select-all"></div>
-            <p class="text-[11px] font-bold text-zinc-500 leading-relaxed">
-              スマホのカメラで読み取り後、<br>ブラウザメニューから「ホーム画面に追加」してください
-            </p>
-            <button type="button" id="copy-invite-url-btn" class="w-full py-2 rounded-xl bg-zinc-100 hover:bg-zinc-200/80 active:scale-95 text-zinc-800 font-extrabold text-xs transition">
-              配布用URLをコピー
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- 7. モーダル3：送信履歴モーダル -->
-    <div id="history-modal" class="fixed inset-0 bg-zinc-950/35 backdrop-blur-xs z-40 hidden items-end sm:items-center justify-center p-0 sm:p-4">
-      <div class="bg-[#FCFCFD] w-full max-w-md rounded-t-[2rem] sm:rounded-[2rem] p-5 shadow-2xl border border-zinc-200/80 max-h-[82vh] flex flex-col animate-modal-in">
-        <div class="flex items-center justify-between pb-2.5 border-b border-zinc-200/75">
-          <h2 class="text-base font-black text-zinc-900">本日の送信履歴</h2>
-          <button type="button" id="close-history-modal-btn" class="w-8 h-8 rounded-full bg-white border border-zinc-200 text-zinc-500 flex items-center justify-center">✕</button>
-        </div>
-        <div id="history-list-container" class="flex-1 overflow-y-auto py-3 space-y-2"></div>
-      </div>
-    </div>
-
-    <!-- 8. モーダル4：運行携帯専用・全号車選択パネル -->
-    <div id="admin-car-modal" class="fixed inset-0 bg-zinc-950/35 backdrop-blur-xs z-40 hidden items-end sm:items-center justify-center p-0 sm:p-4">
-      <div class="bg-[#FCFCFD] w-full max-w-md rounded-t-[2rem] sm:rounded-[2rem] p-5 shadow-2xl border border-zinc-200/80 max-h-[82vh] flex flex-col animate-modal-in">
-        <div class="flex items-center justify-between pb-3 border-b border-zinc-200/75">
-          <div>
-            <h2 class="text-base font-black text-zinc-900">号車を選択（運行管理モード）</h2>
-            <p class="text-[11px] font-semibold text-zinc-400">タップすると対象号車の店舗一覧に切り替わります</p>
-          </div>
-          <button type="button" id="close-admin-car-modal-btn" class="w-8 h-8 rounded-full bg-white border border-zinc-200 text-zinc-500 flex items-center justify-center">✕</button>
-        </div>
-        <div id="admin-car-grid" class="flex-1 overflow-y-auto py-3 grid grid-cols-4 gap-2"></div>
-      </div>
-    </div>
-
-    <!-- 9. サブ画面：LINE風メッセージ画面 -->
-    <div id="chat-sub-screen" class="fixed inset-0 z-50 bg-[#F8FAFC] hidden flex-col max-w-md mx-auto">
-      <div class="bg-slate-900 text-white px-4 py-3.5 flex items-center justify-between gap-2 shrink-0 shadow-sm">
-        <button type="button" id="close-chat-screen-btn" class="bg-white/15 hover:bg-white/25 active:scale-95 text-white text-sm font-black px-3.5 py-2 rounded-xl transition shrink-0">
-          ← 店着画面へ
-        </button>
-        <h2 id="chat-header-title" class="text-base font-black tracking-tight truncate">事務所連絡</h2>
-        <a id="chat-office-call-link" href="#" title="運行携帯へ電話" class="w-10 h-10 rounded-full bg-[#22c55e] hover:bg-[#16a34a] active:scale-95 text-white flex items-center justify-center shrink-0 shadow-sm transition">
-          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>
-          </svg>
-        </a>
-      </div>
-
-      <div id="chat-messages-container" class="flex-1 overflow-y-auto px-4 pt-3 pb-6 space-y-3.5 bg-[#8CABD9]/35 flex flex-col"></div>
-
-      <div id="chat-photo-preview-bar" class="hidden bg-slate-100 border-t border-slate-200 px-3 py-2 flex items-center justify-between gap-2 shrink-0">
-        <div class="flex items-center gap-2">
-          <img id="chat-photo-thumb" src="" alt="添付プレビュー" class="w-12 h-12 rounded-xl object-cover border border-slate-300" />
-          <span class="text-xs font-extrabold text-slate-700">送信する写真（添付中）</span>
-        </div>
-        <button type="button" id="chat-remove-photo-btn" class="px-2.5 py-1 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-black">削除 ✕</button>
-      </div>
-
-      <div id="chat-input-footer" class="bg-white border-t border-slate-200 px-3 pt-3 pb-[calc(0.9rem+env(safe-area-inset-bottom))] flex items-center gap-1.5 shrink-0">
-        <input type="file" id="chat-camera-input" accept="image/*" capture="environment" class="hidden" />
-        <button type="button" id="chat-camera-btn" title="カメラ撮影・画像添付" class="w-10 h-10 rounded-full bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 flex items-center justify-center shrink-0 transition">
-          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
-            <circle cx="12" cy="13" r="4"/>
-          </svg>
-        </button>
-        <input type="text" id="chat-message-input" placeholder="メッセージを入力" class="flex-1 min-w-0 bg-slate-100 border border-slate-300 rounded-full px-3.5 py-2.5 text-base font-bold text-slate-900 leading-normal focus:bg-white focus:border-blue-500 focus:outline-none" />
-        <button type="button" id="chat-mic-btn" title="音声入力" class="w-10 h-10 rounded-full bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 flex items-center justify-center shrink-0 transition">
-          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-            <rect x="9" y="2" width="6" height="11" rx="3"/>
-            <path d="M5 10a7 7 0 0 0 14 0"/>
-            <line x1="12" y1="19" x2="12" y2="22"/>
-            <line x1="8" y1="22" x2="16" y2="22"/>
-          </svg>
-        </button>
-        <button type="button" id="chat-send-btn" title="送信" class="w-10 h-10 rounded-full bg-blue-600 hover:bg-blue-700 active:scale-95 text-white flex items-center justify-center shrink-0 shadow-xs transition">
-          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-            <line x1="22" y1="2" x2="11" y2="13"/>
-            <polygon points="22 2 15 22 11 13 2 9 22 2"/>
-          </svg>
-        </button>
-      </div>
-    </div>
-
-    <!-- 長押しメッセージ削除確認ポップアップ -->
-    <div id="chat-delete-modal" class="fixed inset-0 bg-zinc-950/45 backdrop-blur-xs z-[60] hidden items-center justify-center p-5">
-      <div class="bg-white w-full max-w-xs rounded-3xl p-5 shadow-2xl border border-slate-200 space-y-4 text-center animate-modal-in">
-        <div class="text-base font-black text-slate-900">このメッセージを削除しますか？</div>
-        <p id="chat-delete-preview" class="text-xs font-bold text-slate-500 bg-slate-50 rounded-xl p-2.5 line-clamp-2 break-words"></p>
-        <div class="grid grid-cols-2 gap-2.5">
-          <button type="button" id="cancel-chat-delete-btn" class="py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-black text-sm">キャンセル</button>
-          <button type="button" id="confirm-chat-delete-btn" class="py-3 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white font-black text-sm">削除する</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- 緊急メッセージ強制ポップアップ（未確認メッセージがある間、店舗一覧の操作をブロック） -->
-    <div id="urgent-message-overlay" class="fixed inset-0 z-[55] max-w-md mx-auto bg-slate-950/70 backdrop-blur-xs hidden items-center justify-center p-5">
-      <div id="urgent-message-card" class="urgent-card-enter w-full bg-white rounded-[2rem] overflow-hidden shadow-[0_24px_60px_rgba(15,23,42,0.55)] border-4 border-rose-600">
-        <div class="bg-gradient-to-r from-rose-600 via-red-600 to-rose-700 px-5 py-4 text-white flex items-center justify-between">
-          <div class="flex items-center gap-3">
-            <div class="w-11 h-11 rounded-2xl bg-white/20 border border-white/30 flex items-center justify-center urgent-icon-pulse shrink-0">
-              <svg class="w-6 h-6 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
-                <line x1="12" y1="9" x2="12" y2="13"/>
-                <line x1="12" y1="17" x2="12.01" y2="17"/>
-              </svg>
-            </div>
-            <div>
-              <div class="text-[11px] font-black tracking-widest uppercase text-rose-100">URGENT DISPATCH</div>
-              <div class="text-lg font-black leading-tight tracking-tight">事務所から緊急連絡</div>
-            </div>
-          </div>
-          <span id="urgent-count-badge" class="hidden px-2.5 py-1 rounded-full bg-white text-rose-700 text-xs font-black tabular-nums shadow-xs">
-            残り 1件
-          </span>
-        </div>
-
-        <div class="p-6 space-y-4 bg-white">
-          <div class="flex items-center justify-between text-xs font-extrabold text-slate-500 border-b border-slate-100 pb-2.5">
-            <span class="inline-flex items-center gap-1.5 text-rose-600">
-              <span class="w-2 h-2 rounded-full bg-rose-600 animate-ping"></span>
-              未確認メッセージ
-            </span>
-            <span id="urgent-sent-time" class="tabular-nums bg-slate-100 text-slate-700 px-2.5 py-0.5 rounded-full">--:-- 送信</span>
-          </div>
-
-          <div class="bg-rose-50/85 border-2 border-rose-200 rounded-2xl p-4 min-h-[100px] flex items-center">
-            <p id="urgent-message-body" class="text-[1.2rem] leading-[1.6] font-black text-slate-900 whitespace-pre-wrap break-words w-full"></p>
-          </div>
-
-          <div class="bg-amber-50 border border-amber-300/90 rounded-2xl px-3.5 py-2.5 flex items-start gap-2.5">
-            <span class="text-base leading-none mt-0.5 shrink-0">💬</span>
-            <p class="text-[12px] leading-[1.5] font-extrabold text-amber-950">
-              通話での連絡が出来ない場合は下の<span class="underline decoration-amber-600 decoration-2">「メッセージ画面を見る」</span>から返信して下さい。
-            </p>
-          </div>
-
-          <p class="text-center text-[11px] font-extrabold text-slate-400">
-            ※下のボタンを押すまで店着入力はロックされます
-          </p>
-
-          <div class="space-y-2.5 pt-0.5">
-            <button type="button" id="urgent-confirm-btn" class="w-full py-4 px-5 rounded-2xl bg-gradient-to-b from-rose-600 to-red-700 hover:from-rose-500 hover:to-red-600 active:scale-[0.98] text-white font-black text-lg tracking-wide shadow-sm flex items-center justify-center gap-2.5 transition cursor-pointer">
-              <svg class="w-6 h-6 text-white shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
-                <polyline points="20 6 9 17 4 12"/>
-              </svg>
-              <span>OK（確認しました）</span>
-            </button>
-
-            <button type="button" id="urgent-open-chat-btn" class="w-full py-3.5 px-3 rounded-2xl bg-blue-600 hover:bg-blue-700 active:scale-[0.98] text-white font-black text-[13px] tracking-tight shadow-sm flex items-center justify-center gap-1.5 transition cursor-pointer whitespace-nowrap">
-              <svg class="w-4 h-4 text-white shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
-              </svg>
-              <span class="whitespace-nowrap">メッセージ画面を見る（返信はこちら）</span>
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- トースト通知 -->
-    <div id="toast-banner" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2.5 rounded-full bg-zinc-900 text-white text-xs font-extrabold shadow-xl whitespace-nowrap">
-      通知メッセージ
-    </div>
-
+    <div id="memoStatusList"></div>
   </div>
 
   <script>
-    // ⑤ 起動直後にCAR15が出ないよう、URLパラメータ → localStorage保存値 の順で本来の号車番号を即座に確定
-    const urlParams = new URLSearchParams(window.location.search);
-    const paramCarRaw = urlParams.get('car');
-    const paramCar = paramCarRaw !== null ? parseInt(paramCarRaw, 10) : NaN;
-    const savedCarRaw = localStorage.getItem('store_arrival_car_index');
-    const savedCar = savedCarRaw !== null ? parseInt(savedCarRaw, 10) : NaN;
-
-    let excelCarIndex = (!isNaN(paramCar) && paramCar >= 0 && paramCar <= 34)
-      ? paramCar
-      : (!isNaN(savedCar) && savedCar >= 0 && savedCar <= 34)
-      ? savedCar
-      : 0;
-    if (!isNaN(paramCar) && paramCar >= 0 && paramCar <= 34) {
-      localStorage.setItem('store_arrival_car_index', String(paramCar));
+    var sel = document.getElementById("targetCarSelect");
+    for (var c = 0; c <= 34; c++) {
+      var opt = document.createElement("option");
+      opt.value = String(c);
+      opt.textContent = c + "号車";
+      sel.appendChild(opt);
     }
 
-    let isSingleCourseCar = (excelCarIndex === 14);
-    const isAdminMode = (urlParams.get('admin') === '1');
-
-    // 初期描画の瞬間に本来のCARナンバーを即反映
-    document.getElementById('fixed-car-num').textContent = String(excelCarIndex).padStart(2, '0');
-    document.getElementById('fixed-car-label').textContent = `${excelCarIndex}号車`;
-    document.getElementById('fixed-course-summary').textContent = `${100 + excelCarIndex} / ${200 + excelCarIndex}コース`;
-
-    // ★QRコードのURLパラメータ(?gas=...)があれば自動取得してスマホに永続保存（一発自動接続）
-    const paramGasUrl = urlParams.get('gas');
-    if (paramGasUrl && paramGasUrl.startsWith('http')) {
-      localStorage.setItem('store_arrival_gas_url', paramGasUrl.trim());
-    }
-    const paramOfficePhone = urlParams.get('tel');
-    if (paramOfficePhone) {
-      localStorage.setItem('store_arrival_office_phone', paramOfficePhone.trim());
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
     }
 
-    // 自分自身のGASウェブアプリURLを自動検出
-    const AUTO_GAS_URL = (typeof google !== 'undefined' && google.script && google.script.run)
-      ? window.location.href.split('?')[0]
-      : '';
-    let gasWebAppUrl = localStorage.getItem('store_arrival_gas_url') || AUTO_GAS_URL;
-    let officePhoneNumber = localStorage.getItem('store_arrival_office_phone') || '';
-
-    // ★ダブルタップリロード直後の「更新中...」判定（デモ表示の一瞬チラつき防止）
-    let isManualReloading = false;
-    try {
-      if (sessionStorage.getItem('store_arrival_reloading') === '1' || urlParams.get('reloading') === '1') {
-        isManualReloading = true;
-      }
-    } catch (e) {}
-
-    if (isManualReloading && gasWebAppUrl) {
-      const initPill = document.getElementById('gas-status-pill');
-      const initDot = document.getElementById('gas-status-dot');
-      const initLabel = document.getElementById('gas-status-text');
-      if (initPill && initDot && initLabel) {
-        initLabel.textContent = '更新中...';
-        initPill.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-blue-100/80 text-blue-800';
-        initDot.className = 'w-1.5 h-1.5 rounded-full bg-blue-500 animate-ping';
-      }
+    function sendMemo() {
+      var car = sel.value;
+      var txt = document.getElementById("memoInput").value.trim();
+      if (!txt) return;
+      var btn = document.getElementById("sendBtn");
+      btn.disabled = true;
+      btn.textContent = "送信中...";
+      google.script.run
+        .withSuccessHandler(function(res) {
+          btn.disabled = false;
+          btn.textContent = "送信する";
+          if (res && res.status === "ok") {
+            document.getElementById("memoInput").value = "";
+            refreshStatus();
+          }
+        })
+        .withFailureHandler(function() {
+          btn.disabled = false;
+          btn.textContent = "送信する";
+        })
+        .sendOfficeMemoFromSidebar(car, txt);
     }
 
-    function updateOfficeCallLink() {
-      const linkEl = document.getElementById('chat-office-call-link');
-      if (!linkEl) return;
-      const cleanNum = String(officePhoneNumber || '').replace(/[^0-9+*#]/g, '');
-      linkEl.href = cleanNum ? `tel:${cleanNum}` : '#';
+    function deleteOneMemo(memoId) {
+      google.script.run
+        .withSuccessHandler(function() {
+          refreshStatus();
+        })
+        .deleteSingleMemoFromSidebar(memoId);
     }
 
-    function getInitialDeliveryDate() {
-      const now = new Date();
-      if (now.getHours() < 6) {
-        now.setDate(now.getDate() - 1);
-      }
-      return new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    }
-
-    // ⑥ 現在の稼働日（当日）より過去日（前日以前）かどうかを判定
-    function isPastDeliveryDate() {
-      const todayEff = getInitialDeliveryDate();
-      const currentTarget = new Date(deliveryDate.getFullYear(), deliveryDate.getMonth(), deliveryDate.getDate());
-      return currentTarget.getTime() < todayEff.getTime();
-    }
-
-    // 現在の稼働日（午前6時切り替え基準）以上（当日または未来日）かどうかを判定
-    function isAtOrAfterCurrentDeliveryDate() {
-      const todayEff = getInitialDeliveryDate();
-      const currentTarget = new Date(deliveryDate.getFullYear(), deliveryDate.getMonth(), deliveryDate.getDate());
-      return currentTarget.getTime() >= todayEff.getTime();
-    }
-
-    let deliveryDate = getInitialDeliveryDate();
-    let activeCourseType = '1';
-    let course1Code = String(100 + excelCarIndex);
-    let course2Code = String(200 + excelCarIndex);
-    let course1Stores = [];
-    let course2Stores = [];
-
-    let arrivalLogs = [];
-    let selectedStoreForModal = null;
-    let activeDispatchMemo = null;
-    let chatMessagesList = [];
-    let pendingChatImageBase64 = '';
-    let hourWheelController = null;
-    let minuteWheelController = null;
-
-    // ★裏側同期制御用のタイムスタンプ＆多重通信ロック
-    let lastFetchTimestamp = 0;
-    let isFetchingSheetData = false;
-    let fetchingStartedAt = 0;
-    let currentFetchGeneration = 0;
-    let lastKnownUnreadCount = 0;
-    let knownOfficeMessageIds = new Set();
-    let hasInitializedMessageIds = true;
-    let autoPollTimerId = null;
-
-    function pad2(n) {
-      return String(n).padStart(2, '0');
-    }
-
-    function getFormattedDeliveryDateKey() {
-      const y = deliveryDate.getFullYear();
-      const m = pad2(deliveryDate.getMonth() + 1);
-      const d = pad2(deliveryDate.getDate());
-      return `${y}-${m}-${d}`;
-    }
-
-    function getFormattedDeliveryDateWithDay() {
-      const days = ['日', '月', '火', '水', '木', '金', '土'];
-      const m = deliveryDate.getMonth() + 1;
-      const d = deliveryDate.getDate();
-      const w = days[deliveryDate.getDay()];
-      return `${m}/${d}(${w})`;
-    }
-
-    function parseTimeToMinutes(hhmm) {
-      if (!hhmm || !String(hhmm).includes(':')) return null;
-      const [h, m] = String(hhmm).split(':').map(Number);
-      if (isNaN(h) || isNaN(m)) return null;
-      return h * 60 + m;
-    }
-
-    function calculateTimeDiffMinutes(scheduledStr, arrivalStr) {
-      const sMin = parseTimeToMinutes(scheduledStr);
-      const aMin = parseTimeToMinutes(arrivalStr);
-      if (sMin === null || aMin === null) return 0;
-      let diff = aMin - sMin;
-      if (diff < -720) diff += 1440;
-      if (diff > 720) diff -= 1440;
-      return diff;
-    }
-
-    function formatDiffDisplay(diff) {
-      if (diff === 0) return '定時ぴったり (±0分)';
-      if (diff >= 31) return `⚠️ +${diff}分 延着`;
-      if (diff > 0) return `+${diff}分 遅れ`;
-      return `${diff}分 早着`;
-    }
-
-    let toastTimer = null;
-    function showToast(msg) {
-      const banner = document.getElementById('toast-banner');
-      banner.textContent = msg;
-      banner.classList.remove('hidden');
-      clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => {
-        banner.classList.add('hidden');
-      }, 2800);
-    }
-
-    // 店舗データを配列の並び順（1, 2, 3...）として確実に正規化
-    function normalizeStoreArray(rawList) {
-      if (!Array.isArray(rawList)) return [];
-      return rawList.map((item, idx) => {
-        if (typeof item === 'string') {
-          return { order: idx + 1, name: item, scheduled: '' };
-        }
-        return {
-          ...item,
-          order: idx + 1,
-          name: item.name ?? item.storeName ?? item.shopName ?? item.store ?? `店舗${idx + 1}`,
-          scheduled: item.scheduled ?? item.scheduledTime ?? item.targetTime ?? item.time ?? ''
-        };
-      });
-    }
-
-    function normalizeLogsArray(rawLogs) {
-      if (!Array.isArray(rawLogs)) return [];
-      return rawLogs.map((l, idx) => {
-        const cType = String(l.courseType ?? l.bin ?? l.course ?? '1');
-        const parsedOrd = parseInt(l.order ?? l.storeOrder ?? l.index, 10);
-        const ord = (!isNaN(parsedOrd) && parsedOrd > 0) ? parsedOrd : (idx + 1);
-        const sName = l.storeName ?? l.name ?? l.shopName ?? '';
-        const sched = l.scheduled ?? l.scheduledTime ?? '';
-        const arr = l.arrival ?? l.arrivalTime ?? l.actualTime ?? l.value ?? '';
-        const isHol = Boolean(l.isHoliday || arr === '休業');
-        const isExt = Boolean(l.isExtraRun || arr === '臨時便');
-        const diff = (isHol || isExt) ? 0 : calculateTimeDiffMinutes(sched, arr);
-        const isDel = Boolean(l.isDelayed || (!isHol && !isExt && diff >= 31));
-        return {
-          ...l,
-          courseType: cType,
-          order: ord,
-          storeName: sName,
-          scheduled: sched,
-          arrival: arr,
-          diffMinutes: diff,
-          diffDisplay: isHol ? '休業' : isExt ? '臨時便' : formatDiffDisplay(diff),
-          isDelayed: isDel,
-          isHoliday: isHol,
-          isExtraRun: isExt
-        };
-      });
-    }
-
-    // Web Audio API サウンド
-    let sharedAudioCtx = null;
-    let audioUnlocked = false;
-    function getAudioCtx() {
-      if (!sharedAudioCtx) {
-        const AudioCtx = window.AudioContext || window.webkitAudioContext;
-        if (AudioCtx) sharedAudioCtx = new AudioCtx();
-      }
-      if (sharedAudioCtx && sharedAudioCtx.state === 'suspended') {
-        sharedAudioCtx.resume().catch(() => {});
-      }
-      return sharedAudioCtx;
-    }
-
-    function unlockAudioOnFirstGesture() {
-      if (audioUnlocked) return;
-      try {
-        const ctx = getAudioCtx();
-        if (!ctx) return;
-        if (ctx.state === 'suspended') {
-          ctx.resume().catch(() => {});
-        }
-        const buffer = ctx.createBuffer(1, 1, 22050);
-        const source = ctx.createBufferSource();
-        source.buffer = buffer;
-        source.connect(ctx.destination);
-        source.start(0);
-        if (ctx.state === 'running') {
-          audioUnlocked = true;
-        }
-      } catch (e) {}
-    }
-
-    function triggerWaterDropTap() {
-      try {
-        if (navigator.vibrate) navigator.vibrate(8);
-        const ctx = getAudioCtx();
-        if (!ctx) return;
-        const now = ctx.currentTime;
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(880, now);
-        osc.frequency.exponentialRampToValueAtTime(1480, now + 0.045);
-        osc.frequency.exponentialRampToValueAtTime(1320, now + 0.24);
-        gain.gain.setValueAtTime(0.001, now);
-        gain.gain.linearRampToValueAtTime(0.075, now + 0.012);
-        gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.26);
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start(now);
-        osc.stop(now + 0.27);
-      } catch (e) {}
-    }
-
-    function triggerDialWheelTick() {
-      try {
-        if (navigator.vibrate) navigator.vibrate(5);
-        const ctx = getAudioCtx();
-        if (!ctx) return;
-        const now = ctx.currentTime;
-
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = 'triangle';
-        osc.frequency.setValueAtTime(1650, now);
-        osc.frequency.exponentialRampToValueAtTime(620, now + 0.018);
-
-        gain.gain.setValueAtTime(0.001, now);
-        gain.gain.linearRampToValueAtTime(0.085, now + 0.002);
-        gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.022);
-
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start(now);
-        osc.stop(now + 0.025);
-      } catch (e) {}
-    }
-
-    function triggerDialSelectChime() {
-      try {
-        if (navigator.vibrate) navigator.vibrate(10);
-        const ctx = getAudioCtx();
-        if (!ctx) return;
-        const now = ctx.currentTime;
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(1180, now);
-        osc.frequency.exponentialRampToValueAtTime(840, now + 0.03);
-        gain.gain.setValueAtTime(0.001, now);
-        gain.gain.linearRampToValueAtTime(0.055, now + 0.004);
-        gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.035);
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start(now);
-        osc.stop(now + 0.04);
-      } catch (e) {}
-    }
-
-    function triggerSendWhooshTone() {
-      try {
-        if (navigator.vibrate) navigator.vibrate([12, 20, 30]);
-        const ctx = getAudioCtx();
-        if (!ctx) return;
-        const now = ctx.currentTime;
-
-        const toneOsc = ctx.createOscillator();
-        const toneGain = ctx.createGain();
-        toneOsc.type = 'sine';
-        toneOsc.frequency.setValueAtTime(660, now);
-        toneOsc.frequency.exponentialRampToValueAtTime(2200, now + 0.36);
-        toneGain.gain.setValueAtTime(0.001, now);
-        toneGain.gain.linearRampToValueAtTime(0.055, now + 0.06);
-        toneGain.gain.exponentialRampToValueAtTime(0.0008, now + 0.38);
-        toneOsc.connect(toneGain);
-        toneGain.connect(ctx.destination);
-        toneOsc.start(now);
-        toneOsc.stop(now + 0.4);
-
-        const duration = 0.48;
-        const bufferSize = Math.floor(ctx.sampleRate * duration);
-        const noiseBuffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
-        const output = noiseBuffer.getChannelData(0);
-        for (let i = 0; i < bufferSize; i++) {
-          output[i] = (Math.random() * 2 - 1) * 0.5;
-        }
-        const whiteNoise = ctx.createBufferSource();
-        whiteNoise.buffer = noiseBuffer;
-        const filter = ctx.createBiquadFilter();
-        filter.type = 'bandpass';
-        filter.Q.value = 2.6;
-        filter.frequency.setValueAtTime(1100, now);
-        filter.frequency.exponentialRampToValueAtTime(5200, now + 0.24);
-        filter.frequency.exponentialRampToValueAtTime(7800, now + duration);
-        const noiseGain = ctx.createGain();
-        noiseGain.gain.setValueAtTime(0.001, now);
-        noiseGain.gain.linearRampToValueAtTime(0.11, now + 0.09);
-        noiseGain.gain.exponentialRampToValueAtTime(0.0008, now + duration);
-        whiteNoise.connect(filter);
-        filter.connect(noiseGain);
-        noiseGain.connect(ctx.destination);
-        whiteNoise.start(now);
-        whiteNoise.stop(now + duration);
-      } catch (e) {}
-    }
-
-    // ★事務所からの緊急伝言通知音（優しい2音チャイム）
-    function triggerDispatchMemoAlertSound() {
-      try {
-        if (navigator.vibrate) navigator.vibrate([40, 60, 40]);
-        const ctx = getAudioCtx();
-        if (!ctx) return;
-        const playNotes = () => {
-          const now = ctx.currentTime;
-          [784, 1046.5].forEach((freq, idx) => {
-            const osc = ctx.createOscillator();
-            const gain = ctx.createGain();
-            osc.type = 'sine';
-            osc.frequency.setValueAtTime(freq, now + idx * 0.14);
-            gain.gain.setValueAtTime(0.001, now + idx * 0.14);
-            gain.gain.linearRampToValueAtTime(0.16, now + idx * 0.14 + 0.02);
-            gain.gain.exponentialRampToValueAtTime(0.0008, now + idx * 0.14 + 0.34);
-            osc.connect(gain);
-            gain.connect(ctx.destination);
-            osc.start(now + idx * 0.14);
-            osc.stop(now + idx * 0.14 + 0.36);
-          });
-        };
-        if (ctx.state === 'suspended') {
-          ctx.resume().then(playNotes).catch(() => {});
-        } else {
-          playNotes();
-        }
-      } catch (e) {}
-    }
-
-    // ★緊急ポップアップ「OK（確認しました）」押下時の元気な完了音（ピコンッ♪上昇2音）
-    function triggerUrgentConfirmEnergeticTone() {
-      try {
-        if (navigator.vibrate) navigator.vibrate([15, 25, 20]);
-        const ctx = getAudioCtx();
-        if (!ctx) return;
-        const play = () => {
-          const now = ctx.currentTime;
-          [
-            { freq: 1046.5, delay: 0, dur: 0.14, peak: 0.18 },
-            { freq: 1567.98, delay: 0.085, dur: 0.28, peak: 0.22 }
-          ].forEach((n) => {
-            const osc = ctx.createOscillator();
-            const gain = ctx.createGain();
-            osc.type = 'triangle';
-            osc.frequency.setValueAtTime(n.freq, now + n.delay);
-            gain.gain.setValueAtTime(0.001, now + n.delay);
-            gain.gain.linearRampToValueAtTime(n.peak, now + n.delay + 0.012);
-            gain.gain.exponentialRampToValueAtTime(0.0008, now + n.delay + n.dur);
-            osc.connect(gain);
-            gain.connect(ctx.destination);
-            osc.start(now + n.delay);
-            osc.stop(now + n.delay + n.dur + 0.02);
-          });
-        };
-        if (ctx.state === 'suspended') {
-          ctx.resume().then(play).catch(() => {});
-        } else {
-          play();
-        }
-      } catch (e) {}
-    }
-
-    function getScheduleCacheKey() {
-      return `store_arrival_cache_${excelCarIndex}_${getFormattedDeliveryDateKey()}`;
-    }
-
-    function saveScheduleCacheToLocal() {
-      try {
-        localStorage.setItem(getScheduleCacheKey(), JSON.stringify({
-          course1Code,
-          course2Code,
-          course1Stores,
-          course2Stores,
-          arrivalLogs
-        }));
-      } catch (e) {}
-    }
-
-    function isAnyBlockingModalOpen() {
-      const ids = ['arrival-modal', 'gas-modal', 'history-modal', 'admin-car-modal'];
-      return ids.some((id) => {
-        const el = document.getElementById(id);
-        return el && !el.classList.contains('hidden');
-      });
-    }
-
-    function setConnectionBadge(state, text) {
-      const pill = document.getElementById('gas-status-pill');
-      const dot = document.getElementById('gas-status-dot');
-      const label = document.getElementById('gas-status-text');
-      if (!pill || !dot || !label) return;
-      label.textContent = text;
-      if (state === 'ok') {
-        pill.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 shrink-0 whitespace-nowrap';
-        dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-500';
-      } else if (state === 'loading') {
-        pill.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100/80 text-blue-800 shrink-0 whitespace-nowrap';
-        dot.className = 'w-1.5 h-1.5 rounded-full bg-blue-500 animate-ping';
-      } else if (state === 'error') {
-        pill.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800 shrink-0 whitespace-nowrap';
-        dot.className = 'w-1.5 h-1.5 rounded-full bg-rose-500';
-      } else {
-        pill.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/70 text-slate-600 shrink-0 whitespace-nowrap';
-        dot.className = 'w-1.5 h-1.5 rounded-full bg-amber-500';
-      }
-    }
-
-    function createWheelPicker(viewportId, reelId, values, hiddenInputId, onChange) {
-      const viewport = document.getElementById(viewportId);
-      const reel = document.getElementById(reelId);
-      const hiddenInput = document.getElementById(hiddenInputId);
-      if (!viewport || !reel || !hiddenInput) return null;
-
-      const itemHeight = 44;
-      const centerOffset = (168 - itemHeight) / 2;
-      reel.innerHTML = '';
-      const itemEls = values.map((val) => {
-        const div = document.createElement('div');
-        div.className = 'wheel-item tabular-nums';
-        div.textContent = val;
-        reel.appendChild(div);
-        return div;
-      });
-
-      let currentIndex = 0;
-      let currentY = centerOffset;
-      let isDragging = false;
-      let startY = 0;
-      let startTranslateY = 0;
-      let lastTickIndex = -1;
-
-      function applyTransform(idx, animate) {
-        const clamped = Math.max(0, Math.min(values.length - 1, idx));
-        currentIndex = clamped;
-        currentY = centerOffset - clamped * itemHeight;
-        reel.style.transition = animate ? 'transform 0.22s cubic-bezier(0.22, 1, 0.36, 1)' : 'none';
-        reel.style.transform = `translateY(${currentY}px)`;
-        itemEls.forEach((el, i) => {
-          el.classList.toggle('is-selected', i === clamped);
-        });
-        hiddenInput.value = values[clamped];
-        if (onChange) onChange(values[clamped]);
-      }
-
-      viewport.addEventListener('pointerdown', (e) => {
-        isDragging = true;
-        startY = e.clientY;
-        startTranslateY = currentY;
-        reel.style.transition = 'none';
-        viewport.setPointerCapture(e.pointerId);
-      });
-
-      viewport.addEventListener('pointermove', (e) => {
-        if (!isDragging) return;
-        const dy = e.clientY - startY;
-        const nextY = startTranslateY + dy;
-        const minY = centerOffset - (values.length - 1) * itemHeight;
-        const maxY = centerOffset;
-        currentY = Math.max(minY - 24, Math.min(maxY + 24, nextY));
-        reel.style.transform = `translateY(${currentY}px)`;
-
-        const hoveredIdx = Math.max(0, Math.min(values.length - 1, Math.round((centerOffset - currentY) / itemHeight)));
-        if (hoveredIdx !== lastTickIndex) {
-          lastTickIndex = hoveredIdx;
-          triggerDialWheelTick();
-          itemEls.forEach((el, i) => el.classList.toggle('is-selected', i === hoveredIdx));
-        }
-      });
-
-      const endDrag = () => {
-        if (!isDragging) return;
-        isDragging = false;
-        const snappedIdx = Math.round((centerOffset - currentY) / itemHeight);
-        applyTransform(snappedIdx, true);
-      };
-
-      viewport.addEventListener('pointerup', endDrag);
-      viewport.addEventListener('pointercancel', endDrag);
-
-      applyTransform(0, false);
-
-      return {
-        setValue(valStr, animate = false) {
-          const found = values.indexOf(String(valStr).padStart(2, '0'));
-          applyTransform(found >= 0 ? found : 0, animate);
-        }
-      };
-    }
-
-    function initTimeSelectOptions() {
-      const hours = Array.from({ length: 24 }, (_, i) => pad2(i));
-      const minutes = Array.from({ length: 60 }, (_, i) => pad2(i));
-      hourWheelController = createWheelPicker('wheel-hour-viewport', 'wheel-hour-reel', hours, 'select-hour', updateModalDiffPreview);
-      minuteWheelController = createWheelPicker('wheel-minute-viewport', 'wheel-minute-reel', minutes, 'select-minute', updateModalDiffPreview);
-    }
-
-    function updateModalDiffPreview() {
-      const previewEl = document.getElementById('modal-diff-preview');
-      if (!previewEl || !selectedStoreForModal) return;
-      const hVal = document.getElementById('select-hour').value;
-      const mVal = document.getElementById('select-minute').value;
-      const selectedTime = `${hVal}:${mVal}`;
-      const schedTime = selectedStoreForModal.scheduled || '';
-      if (!schedTime || !schedTime.includes(':')) {
-        previewEl.textContent = `選択時刻：${selectedTime}`;
-        previewEl.className = 'py-3 px-4 rounded-2xl bg-slate-100 text-slate-800 text-center font-extrabold text-xs tabular-nums transition-colors';
+    function renderMemos(memos) {
+      var list = document.getElementById("memoStatusList");
+      list.innerHTML = "";
+      if (!memos || memos.length === 0) {
+        list.innerHTML = "<div style='font-size:11px;color:#64748b;text-align:center;padding:16px;'>現在メッセージはありません</div>";
         return;
       }
-      const diff = calculateTimeDiffMinutes(schedTime, selectedTime);
-      previewEl.textContent = `定時との差：${formatDiffDisplay(diff)}`;
-      if (diff >= 31) {
-        previewEl.className = 'py-3 px-4 rounded-2xl bg-rose-100 text-rose-900 text-center font-extrabold text-xs tabular-nums transition-colors';
-      } else if (diff > 0) {
-        previewEl.className = 'py-3 px-4 rounded-2xl bg-amber-100 text-amber-900 text-center font-extrabold text-xs tabular-nums transition-colors';
-      } else {
-        previewEl.className = 'py-3 px-4 rounded-2xl bg-emerald-100/75 text-emerald-900 text-center font-extrabold text-xs tabular-nums transition-colors';
-      }
-    }
-
-    function openArrivalModal(storeItem, isLastStore) {
-      if (isPastDeliveryDate() && !isAdminMode) {
-        showToast('過去日のデータは閲覧専用です');
-        return;
-      }
-      selectedStoreForModal = { ...storeItem, isLastStore };
-      document.getElementById('modal-store-badge').textContent = `${activeCourseType}便 • ${storeItem.order}店舗目`;
-      const lastBadge = document.getElementById('modal-last-badge');
-      if (isLastStore) lastBadge.classList.remove('hidden');
-      else lastBadge.classList.add('hidden');
-
-      document.getElementById('modal-store-name').textContent = storeItem.name;
-      document.getElementById('modal-scheduled-time').textContent = storeItem.scheduled || '--:--';
-
-      const avgWrap = document.getElementById('modal-avg-time-wrap');
-      const avgText = document.getElementById('modal-avg-time');
-      if (storeItem.avgArrival) {
-        avgText.textContent = storeItem.avgArrival;
-        avgWrap.classList.remove('hidden');
-      } else {
-        avgWrap.classList.add('hidden');
-      }
-
-      const existing = arrivalLogs.find(
-        (l) => l.courseType === activeCourseType && Number(l.order) === Number(storeItem.order)
-      );
-      let initTime = '';
-      if (existing && existing.arrival && existing.arrival.includes(':')) {
-        initTime = existing.arrival;
-      } else {
-        const now = new Date();
-        initTime = `${pad2(now.getHours())}:${pad2(now.getMinutes())}`;
-      }
-      const [hh, mm] = initTime.split(':');
-      document.getElementById('select-hour').value = hh;
-      document.getElementById('select-minute').value = mm;
-      if (hourWheelController) hourWheelController.setValue(hh, false);
-      if (minuteWheelController) minuteWheelController.setValue(mm, false);
-      updateModalDiffPreview();
-
-      const modal = document.getElementById('arrival-modal');
-      modal.classList.remove('hidden');
-      modal.classList.add('flex');
-    }
-
-    function closeArrivalModal() {
-      selectedStoreForModal = null;
-      const modal = document.getElementById('arrival-modal');
-      modal.classList.add('hidden');
-      modal.classList.remove('flex');
-    }
-
-    async function handleRecordSubmission(mode) {
-      if (!selectedStoreForModal) return;
-      triggerSendWhooshTone();
-
-      const storeItem = selectedStoreForModal;
-      const hVal = document.getElementById('select-hour').value;
-      const mVal = document.getElementById('select-minute').value;
-      const arrTime = `${hVal}:${mVal}`;
-      const isHoliday = (mode === 'holiday');
-      const isExtraRun = (mode === 'extra');
-      const diff = (isHoliday || isExtraRun) ? 0 : calculateTimeDiffMinutes(storeItem.scheduled, arrTime);
-      const now = new Date();
-      const sentNowStr = `${pad2(now.getHours())}:${pad2(now.getMinutes())}`;
-
-      const newEntry = {
-        courseType: activeCourseType,
-        order: storeItem.order,
-        storeName: storeItem.name,
-        scheduled: storeItem.scheduled || '',
-        arrival: isHoliday ? '休業' : isExtraRun ? '臨時便' : arrTime,
-        diffMinutes: diff,
-        diffDisplay: isHoliday ? '休業' : isExtraRun ? '臨時便' : formatDiffDisplay(diff),
-        isDelayed: (!isHoliday && !isExtraRun && diff >= 31),
-        isHoliday,
-        isExtraRun,
-        drSentTime: storeItem.isLastStore ? sentNowStr : '',
-        _submittedAt: Date.now()
-      };
-
-      window.__lastArrivalSubmitAt = Date.now();
-      window.__recentSubmittedLogs = (window.__recentSubmittedLogs || []).filter(
-        (r) => !(r.courseType === newEntry.courseType && Number(r.order) === Number(newEntry.order))
-      );
-      window.__recentSubmittedLogs.push(newEntry);
-
-      arrivalLogs = arrivalLogs.filter(
-        (l) => !(l.courseType === activeCourseType && Number(l.order) === Number(storeItem.order))
-      );
-      arrivalLogs.push(newEntry);
-      saveScheduleCacheToLocal();
-      closeArrivalModal();
-      renderStoreList();
-
-      showToast(
-        isHoliday
-          ? `${storeItem.name} を「休業」で記録しました`
-          : isExtraRun
-          ? `${storeItem.name} を「臨時便」で記録しました`
-          : `${storeItem.name}（${arrTime}）を送信しました`
-      );
-
-      if (gasWebAppUrl) {
-        try {
-          await fetch(gasWebAppUrl, {
-            method: 'POST',
-            mode: 'no-cors',
-            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            body: JSON.stringify({
-              excelCarIndex: excelCarIndex,
-              courseType: activeCourseType,
-              storeOrder: storeItem.order,
-              storeName: storeItem.name,
-              scheduledTime: storeItem.scheduled || '',
-              arrivalTime: newEntry.arrival,
-              diffMinutes: diff,
-              isHoliday: isHoliday,
-              isExtraRun: isExtraRun,
-              isLastStore: storeItem.isLastStore,
-              drSentTime: sentNowStr,
-              deliveryDate: getFormattedDeliveryDateKey()
-            })
-          });
-          setTimeout(() => fetchSheetData(true), 1200);
-        } catch (err) {}
-      }
-    }
-
-    function renderStoreList() {
-      isSingleCourseCar = (excelCarIndex === 14);
-      document.getElementById('fixed-car-num').textContent = String(excelCarIndex).padStart(2, '0');
-      document.getElementById('fixed-car-label').textContent = `${excelCarIndex}号車`;
-      document.getElementById('fixed-course-summary').textContent = isSingleCourseCar
-        ? `${course1Code}コース（1便のみ）`
-        : `${course1Code} / ${course2Code}コース`;
-
-      document.getElementById('tab-course-1-code').textContent = `${course1Code}コース`;
-      document.getElementById('tab-course-2-code').textContent = isSingleCourseCar ? 'なし' : `${course2Code}コース`;
-
-      const tab1 = document.getElementById('tab-course-1');
-      const tab2 = document.getElementById('tab-course-2');
-      if (activeCourseType === '1') {
-        tab1.className = 'py-2 px-3 rounded-xl text-xs font-extrabold transition-all flex items-center justify-center gap-1.5 bg-white text-slate-900 shadow-xs';
-        tab2.className = 'py-2 px-3 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 text-slate-500 hover:text-slate-800';
-      } else {
-        tab1.className = 'py-2 px-3 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 text-slate-500 hover:text-slate-800';
-        tab2.className = 'py-2 px-3 rounded-xl text-xs font-extrabold transition-all flex items-center justify-center gap-1.5 bg-white text-slate-900 shadow-xs';
-      }
-
-      document.getElementById('delivery-date-label').textContent = getFormattedDeliveryDateWithDay();
-
-      const stores = activeCourseType === '1' ? course1Stores : course2Stores;
-      const activeCode = activeCourseType === '1' ? course1Code : course2Code;
-      document.getElementById('active-course-title').textContent = `ROUTE • ${activeCourseType}便（${activeCode}コース）`;
-
-      const courseLogs = arrivalLogs.filter((l) => l.courseType === activeCourseType);
-      const doneCount = courseLogs.length;
-      const totalCount = stores.length;
-      document.getElementById('progress-done').textContent = String(doneCount);
-      document.getElementById('progress-total').textContent = String(totalCount);
-      const pct = totalCount > 0 ? Math.min(100, Math.round((doneCount / totalCount) * 100)) : 0;
-      document.getElementById('progress-bar-fill').style.width = `${pct}%`;
-
-      document.getElementById('history-count').textContent = String(arrivalLogs.length);
-
-      const container = document.getElementById('store-list-container');
-      container.innerHTML = '';
-
-      if (stores.length === 0) {
-        container.innerHTML = `<div class="bg-white rounded-3xl p-8 text-center border border-slate-100 shadow-2xs space-y-1.5">
-          <div class="text-sm font-black text-slate-700">${gasWebAppUrl ? '本日の配送データはありません' : 'GAS URL未設定'}</div>
-          <div class="text-[11px] font-semibold text-slate-400">${gasWebAppUrl ? '右上の更新ボタン（↻）または日付を確認してください' : '右上の歯車（⚙）からGAS URLを設定してください'}</div>
-        </div>`;
-        return;
-      }
-
-      let foundNext = false;
-      stores.forEach((st, idx) => {
-        const log = courseLogs.find((l) => Number(l.order) === Number(st.order));
-        const isLastStore = (idx === stores.length - 1);
-        const isNext = !log && !foundNext;
-        if (isNext) foundNext = true;
-
-        const card = document.createElement('div');
-        if (log) {
-          card.className = 'bg-slate-50/80 rounded-3xl p-4 border border-slate-200/75 flex items-center justify-between gap-3 active:scale-[0.99] transition cursor-pointer';
-        } else if (isNext) {
-          card.className = 'bg-white rounded-3xl p-4 border-2 border-blue-500 shadow-[0_8px_24px_rgba(37,99,235,0.12)] flex items-center justify-between gap-3 active:scale-[0.99] transition cursor-pointer';
-        } else {
-          card.className = 'bg-white/95 rounded-3xl p-4 border border-slate-200/70 flex items-center justify-between gap-3 active:scale-[0.99] transition cursor-pointer';
-        }
-
-        const circleHtml = log
-          ? `<div class="w-9 h-9 rounded-full bg-emerald-50 border-2 border-emerald-500 text-emerald-600 flex items-center justify-center shrink-0"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></div>`
-          : isNext
-          ? `<div class="w-9 h-9 rounded-full bg-blue-50 border-2 border-blue-600 text-blue-600 font-black text-sm flex items-center justify-center shrink-0">${st.order}</div>`
-          : `<div class="w-9 h-9 rounded-full bg-slate-50 border-2 border-slate-200 text-slate-400 font-black text-sm flex items-center justify-center shrink-0">${st.order}</div>`;
-
-        const orderBadgeHtml = isNext
-          ? `<span class="text-[10px] font-black px-2 py-0.5 rounded-full bg-blue-600 text-white">NEXT • ${st.order}店舗目</span>`
-          : log
-          ? `<span class="text-[10px] font-black px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">${st.order}店舗目</span>`
-          : `<span class="text-[10px] font-black px-2 py-0.5 rounded-full bg-slate-100 text-slate-500">${st.order}店舗目</span>`;
-
-        const avgSubHtml = st.avgArrival ? ` • 平均 ${st.avgArrival}` : '';
-
-        let rightHtml = '';
-        if (log) {
-          if (log.isHoliday) {
-            rightHtml = `<div class="text-right shrink-0"><span class="inline-block px-2.5 py-1 rounded-full text-xs font-black bg-amber-100 text-amber-800">休業</span></div>`;
-          } else if (log.isExtraRun && !String(log.arrival).includes(':')) {
-            rightHtml = `<div class="text-right shrink-0"><span class="inline-block px-2.5 py-1 rounded-full text-xs font-black bg-violet-100 text-violet-800">臨時便</span></div>`;
-          } else {
-            const diffBadgeClass = log.isDelayed
-              ? 'bg-rose-100 text-rose-800'
-              : log.diffMinutes > 0
-              ? 'bg-amber-100 text-amber-800'
-              : 'bg-emerald-100 text-emerald-800';
-            rightHtml = `<div class="text-right shrink-0">
-              <div class="text-base font-black text-slate-900 tabular-nums">${log.arrival}</div>
-              <span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-black ${diffBadgeClass}">${log.diffDisplay}</span>
-            </div>`;
-          }
-        } else {
-          rightHtml = isNext
-            ? `<span class="inline-block px-3.5 py-2 rounded-2xl bg-blue-600 text-white text-xs font-black shrink-0">到着記録</span>`
-            : `<span class="inline-block px-3 py-1.5 rounded-2xl bg-slate-100 text-slate-600 text-xs font-extrabold shrink-0">入力</span>`;
-        }
-
-        card.innerHTML = `
-          ${circleHtml}
-          <div class="flex-1 min-w-0">
-            <div class="flex items-center gap-1.5">
-              ${orderBadgeHtml}
-              ${isLastStore ? '<span class="text-[10px] font-extrabold text-slate-400">最終</span>' : ''}
-            </div>
-            <div class="text-base font-black text-slate-900 truncate mt-0.5">${st.name}</div>
-            <div class="text-xs font-bold text-slate-400 mt-0.5 tabular-nums">定時 ${st.scheduled || '--:--'}${avgSubHtml}</div>
-          </div>
-          ${rightHtml}
-        `;
-
-        card.addEventListener('click', () => openArrivalModal(st, isLastStore));
-        container.appendChild(card);
-      });
-    }
-
-    function renderHistoryList() {
-      const container = document.getElementById('history-list-container');
-      if (!container) return;
-      container.innerHTML = '';
-      if (arrivalLogs.length === 0) {
-        container.innerHTML = '<div class="text-center text-xs font-bold text-zinc-400 py-8">本日の送信履歴はまだありません</div>';
-        return;
-      }
-      arrivalLogs.forEach((l) => {
-        const row = document.createElement('div');
-        row.className = 'bg-white border border-zinc-200/80 rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2';
-        row.innerHTML = `
-          <div class="min-w-0">
-            <div class="text-[10px] font-extrabold text-zinc-400">${l.courseType}便 • ${l.order}店舗目</div>
-            <div class="text-sm font-black text-zinc-900 truncate">${l.storeName}</div>
-          </div>
-          <div class="text-right shrink-0 tabular-nums">
-            <div class="text-sm font-black text-blue-600">${l.arrival}</div>
-            <div class="text-[10px] font-bold text-zinc-500">${l.diffDisplay}</div>
-          </div>
-        `;
-        container.appendChild(row);
-      });
-    }
-
-    function restoreScheduleCacheFromLocal() {
-      try {
-        const raw = localStorage.getItem(getScheduleCacheKey());
-        if (!raw) return false;
-        const cached = JSON.parse(raw);
-        if (cached.course1Code) course1Code = String(cached.course1Code);
-        if (cached.course2Code) course2Code = String(cached.course2Code);
-        if (Array.isArray(cached.course1Stores)) course1Stores = normalizeStoreArray(cached.course1Stores);
-        if (Array.isArray(cached.course2Stores)) course2Stores = normalizeStoreArray(cached.course2Stores);
-        if (Array.isArray(cached.arrivalLogs)) arrivalLogs = normalizeLogsArray(cached.arrivalLogs);
-        return true;
-      } catch (e) {
-        return false;
-      }
-    }
-
-    async function fetchSheetData(silent = false) {
-      if (!gasWebAppUrl) {
-        setConnectionBadge('demo', 'デモ表示');
-        if (isManualReloading) {
-          isManualReloading = false;
-          try { sessionStorage.removeItem('store_arrival_reloading'); } catch (e) {}
-        }
-        return;
-      }
-
-      // 同時多重リクエストの防止（4.5秒以上経過したロックは強制解除して自動同期停止を防ぐ）
-      if (isFetchingSheetData && silent) {
-        if (Date.now() - fetchingStartedAt < 4500) {
-          return;
-        }
-        isFetchingSheetData = false;
-      }
-      if (!silent) {
-        currentFetchGeneration++;
-      }
-      const myGeneration = currentFetchGeneration;
-      isFetchingSheetData = true;
-      fetchingStartedAt = Date.now();
-      const thisFetchStartedAt = fetchingStartedAt;
-      lastFetchTimestamp = Date.now();
-
-      // ④ 手動更新(!silent)の時だけ端末キャッシュから即時描画し、自動同期(silent)ではキャッシュ巻き戻しをしない
-      const hasCached = !silent ? restoreScheduleCacheFromLocal() : false;
-      if (!silent && !hasCached) {
-        course1Stores = [];
-        course2Stores = [];
-        arrivalLogs = [];
-      }
-      if (!silent && !isAnyBlockingModalOpen()) {
-        renderStoreList();
-      }
-
-      if (isManualReloading) {
-        setConnectionBadge('loading', '更新中...');
-      } else if (!hasCached && !silent) {
-        setConnectionBadge('loading', '読込中...');
-      }
-
-      const abortCtrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-      const timeoutTimer = abortCtrl ? setTimeout(() => abortCtrl.abort(), 20000) : null;
-
-      try {
-        const query = new URLSearchParams({
-          action: 'getSchedule',
-          excelCarIndex: String(excelCarIndex),
-          deliveryDate: getFormattedDeliveryDateKey(),
-          _t: String(Date.now()),
-          _r: String(Math.random()).slice(2, 10)
-        });
-        const fetchOptions = {
-          method: 'GET',
-          redirect: 'follow'
-        };
-        if (abortCtrl) {
-          fetchOptions.signal = abortCtrl.signal;
-        }
-        let res;
-        try {
-          res = await fetch(`${gasWebAppUrl}?${query.toString()}`, fetchOptions);
-        } catch (firstNetErr) {
-          // 電波瞬断やGASリダイレクト遅延時は900ms後に自動リトライ
-          await new Promise((r) => setTimeout(r, 900));
-          res = await fetch(`${gasWebAppUrl}?${query.toString()}`, {
-            method: 'GET',
-            redirect: 'follow'
+      memos.forEach(function(m) {
+        var card = document.createElement("div");
+        card.className = m.isDriverReply ? "memo-card is-driver-reply" : "memo-card";
+        var badgeHtml = m.isDriverReply ? "<span class=\\"badge-driver-reply\\">💬 ドライバー返信</span>" : (m.confirmed ? "<span class=\\"badge-confirmed\\">✅ 確認済</span>" : "<span class=\\"badge-unconfirmed\\">⏳ 未確認</span>");
+        var senderLabel = m.isDriverReply ? ("🚚 " + escapeHtml(m.car) + "号車より返信（" + escapeHtml(m.sentAt) + "）") : (escapeHtml(m.car) + "号車（" + escapeHtml(m.sentAt) + "送信）");
+        var imgHtml = m.imageData ? ("<img class=\\"memo-photo\\" src=\\"" + escapeHtml(m.imageData) + "\\" alt=\\"添付写真\\" />") : "";
+        card.innerHTML = "<div class=\\"memo-head\\"><span class=\\"memo-car\\">" + senderLabel + "</span><div class=\\"memo-actions\\">" + badgeHtml + "<button type=\\"button\\" class=\\"btn-delete-one\\" data-id=\\"" + escapeHtml(m.memoId) + "\\">🗑️ 削除</button></div></div><div class=\\"memo-body\\">" + escapeHtml(m.text) + "</div>" + imgHtml;
+        var delBtn = card.querySelector(".btn-delete-one");
+        if (delBtn) {
+          delBtn.addEventListener("click", function() {
+            deleteOneMemo(m.memoId);
           });
         }
-        if (!res.ok) {
-          throw new Error(`HTTP ${res.status}`);
-        }
-        const textData = await res.text();
-        let data = null;
-        try {
-          data = JSON.parse(textData);
-        } catch (parseErr) {
-          throw new Error('GAS権限エラー（アクセスできるユーザーを「全員」にしてください）');
-        }
-
-        if (data && data.status === 'ok') {
-          if (myGeneration !== currentFetchGeneration) {
-            return;
-          }
-          window.__lastGasRawDebug = data;
-          // ★このGET通信開始後に新しく店着送信が行われていた場合、古いデータでの画面巻き戻しを防止
-          const submittedDuringThisFetch = Boolean(window.__lastArrivalSubmitAt && thisFetchStartedAt < window.__lastArrivalSubmitAt);
-          const prevScheduleSnapshot = JSON.stringify({
-            course1Code,
-            course2Code,
-            course1Stores,
-            course2Stores,
-            arrivalLogs
-          });
-          const prevChatSnapshot = JSON.stringify({
-            chatMessagesList,
-            activeDispatchMemo
-          });
-
-          if (data.course1Code) course1Code = String(data.course1Code);
-          if (data.course2Code) course2Code = String(data.course2Code);
-          window.__lastDebugInfo = data.debugInfo || '';
-          if (Array.isArray(data.course1Stores)) course1Stores = normalizeStoreArray(data.course1Stores);
-          if (Array.isArray(data.course2Stores)) course2Stores = normalizeStoreArray(data.course2Stores);
-          if (Array.isArray(data.existingLogs) && !submittedDuringThisFetch) {
-            let mergedLogs = normalizeLogsArray(data.existingLogs);
-            const recentList = (window.__recentSubmittedLogs || []).filter((r) => Date.now() - r._submittedAt < 15000);
-            recentList.forEach((recentItem) => {
-              mergedLogs = mergedLogs.filter(
-                (m) => !(m.courseType === recentItem.courseType && Number(m.order) === Number(recentItem.order))
-              );
-              mergedLogs.push(recentItem);
-            });
-            arrivalLogs = mergedLogs;
-          }
-          activeDispatchMemo = data.dispatchMemo || data.memo || null;
-          const incomingChats = data.chatMessages || data.messages || data.chatList || data.officeMessages;
-          if (Array.isArray(incomingChats)) {
-            const confirmedIds = JSON.parse(localStorage.getItem('store_confirmed_chat_ids') || '[]');
-            chatMessagesList = incomingChats.map((m) => {
-              const mId = String(m.id || '');
-              if (mId && confirmedIds.includes(mId)) {
-                return { ...m, confirmed: true };
-              }
-              return m;
-            });
-          }
-
-          saveScheduleCacheToLocal();
-          setConnectionBadge('ok', 'GAS接続済');
-
-          if (isManualReloading) {
-            isManualReloading = false;
-            try { sessionStorage.removeItem('store_arrival_reloading'); } catch (e) {}
-            showToast('最新データに更新しました');
-          } else if (!silent && !hasCached) {
-            showToast('最新スケジュールを読み込みました');
-          }
-
-          if (typeof updateChatUnreadBadge === 'function') {
-            updateChatUnreadBadge(data);
-          }
-
-          if (typeof window.refreshLiveChatMessages === 'function') {
-            window.refreshLiveChatMessages();
-          }
-
-          const newScheduleSnapshot = JSON.stringify({
-            course1Code,
-            course2Code,
-            course1Stores,
-            course2Stores,
-            arrivalLogs
-          });
-
-          if (!isAnyBlockingModalOpen()) {
-            if (!silent || prevScheduleSnapshot !== newScheduleSnapshot) {
-              renderStoreList();
-            }
-          }
-        } else {
-          if (isManualReloading) {
-            isManualReloading = false;
-            try { sessionStorage.removeItem('store_arrival_reloading'); } catch (e) {}
-          }
-          if (!silent) {
-            setConnectionBadge('error', '読込エラー');
-            showToast(`エラー: ${(data && data.message) || '応答不正'}`);
-          }
-        }
-      } catch (e) {
-        if (isManualReloading) {
-          isManualReloading = false;
-          try { sessionStorage.removeItem('store_arrival_reloading'); } catch (e) {}
-        }
-        if (!silent) {
-          setConnectionBadge('error', '通信エラー');
-          showToast(`通信失敗: ${e.message || e}`);
-        }
-      } finally {
-        if (timeoutTimer) clearTimeout(timeoutTimer);
-        isFetchingSheetData = false;
-        fetchingStartedAt = 0;
-        lastFetchTimestamp = Date.now();
-      }
-
-      if (!silent && !isAnyBlockingModalOpen()) {
-        renderStoreList();
-      }
+        list.appendChild(card);
+      });
     }
 
-    // ★クールダウン付きスマート裏側同期（タッチ・画面復帰用）
-    function triggerSmartBackgroundSync(minIntervalMs = 4000) {
-      if (!gasWebAppUrl) return;
-      if (document.visibilityState !== 'visible') return;
-      if (isFetchingSheetData) return;
-      if (Date.now() - lastFetchTimestamp < minIntervalMs) return;
-      fetchSheetData(true);
+    function refreshStatus() {
+      google.script.run
+        .withSuccessHandler(function(data) {
+          if (data && data.memos) renderMemos(data.memos);
+        })
+        .pollSidebarStatus(sel.value);
     }
 
-    function updateClock() {
-      const now = new Date();
-      document.getElementById('clock-display').textContent = `${pad2(now.getHours())}:${pad2(now.getMinutes())}`;
-    }
-
-    // ★ネイティブアプリ風のホーム画面アイコン（iOS / Android対応）を動的生成
-    function generateAppIcons() {
-      try {
-        const size = 512;
-        const canvas = document.createElement('canvas');
-        canvas.width = size;
-        canvas.height = size;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) return;
-
-        const bgGrad = ctx.createLinearGradient(0, 0, size, size);
-        bgGrad.addColorStop(0, '#0284c7');
-        bgGrad.addColorStop(0.5, '#2563eb');
-        bgGrad.addColorStop(1, '#4f46e5');
-        ctx.fillStyle = bgGrad;
-        ctx.fillRect(0, 0, size, size);
-
-        const glow = ctx.createRadialGradient(size * 0.25, size * 0.15, 20, size * 0.35, size * 0.25, size * 0.75);
-        glow.addColorStop(0, 'rgba(125, 211, 252, 0.55)');
-        glow.addColorStop(1, 'rgba(56, 189, 248, 0)');
-        ctx.fillStyle = glow;
-        ctx.fillRect(0, 0, size, size);
-
-        ctx.fillStyle = '#ffffff';
-        ctx.beginPath();
-        ctx.roundRect(36, 118, 286, 218, 30);
-        ctx.fill();
-
-        ctx.fillStyle = '#f59e0b';
-        ctx.beginPath();
-        ctx.roundRect(36, 286, 286, 24, 0);
-        ctx.fill();
-
-        ctx.fillStyle = '#ffffff';
-        ctx.beginPath();
-        ctx.moveTo(338, 166);
-        ctx.lineTo(416, 166);
-        ctx.quadraticCurveTo(444, 166, 454, 192);
-        ctx.lineTo(476, 250);
-        ctx.quadraticCurveTo(482, 266, 482, 284);
-        ctx.lineTo(482, 314);
-        ctx.quadraticCurveTo(482, 336, 460, 336);
-        ctx.lineTo(338, 336);
-        ctx.closePath();
-        ctx.fill();
-
-        ctx.fillStyle = '#1d4ed8';
-        ctx.beginPath();
-        ctx.moveTo(358, 188);
-        ctx.lineTo(408, 188);
-        ctx.quadraticCurveTo(426, 188, 434, 204);
-        ctx.lineTo(452, 252);
-        ctx.lineTo(358, 252);
-        ctx.closePath();
-        ctx.fill();
-
-        ctx.fillStyle = '#10b981';
-        ctx.beginPath();
-        ctx.arc(179, 204, 64, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 14;
-        ctx.lineCap = 'round';
-        ctx.lineJoin = 'round';
-        ctx.beginPath();
-        ctx.moveTo(179, 166);
-        ctx.lineTo(179, 204);
-        ctx.lineTo(210, 222);
-        ctx.stroke();
-
-        [128, 398].forEach((wx) => {
-          ctx.fillStyle = '#0f172a';
-          ctx.beginPath();
-          ctx.arc(wx, 344, 56, 0, Math.PI * 2);
-          ctx.fill();
-
-          ctx.fillStyle = '#ffffff';
-          ctx.beginPath();
-          ctx.arc(wx, 344, 34, 0, Math.PI * 2);
-          ctx.fill();
-
-          ctx.fillStyle = '#0284c7';
-          ctx.beginPath();
-          ctx.arc(wx, 344, 14, 0, Math.PI * 2);
-          ctx.fill();
-        });
-
-        const iconDataUrl = canvas.toDataURL('image/png');
-        const appleIcon = document.getElementById('app-apple-touch-icon');
-        const favIcon = document.getElementById('app-favicon');
-        if (appleIcon) appleIcon.href = iconDataUrl;
-        if (favIcon) favIcon.href = iconDataUrl;
-      } catch (e) {}
-    }
-
-    document.addEventListener('DOMContentLoaded', () => {
-      // オープニング画面の制御（オリジナル処理には一切干渉しない独立動作）
-      (function initOnboardingOverlay() {
-        const overlay = document.getElementById('onboarding-overlay');
-        const goBtn = document.getElementById('onboarding-go-started-btn');
-        if (!overlay) return;
-
-        let dismissedInSession = false;
-        try {
-          dismissedInSession = sessionStorage.getItem('store_arrival_onboarding_session_done') === '1';
-        } catch (e) {}
-
-        if (dismissedInSession || isManualReloading) {
-          document.documentElement.classList.add('is-onboarding-dismissed');
-          overlay.classList.add('hidden');
-          overlay.classList.remove('flex', 'is-closing');
-        } else {
-          document.documentElement.classList.remove('is-onboarding-dismissed');
-          overlay.classList.remove('hidden', 'is-closing');
-          overlay.classList.add('flex');
-        }
-
-        if (goBtn) {
-          goBtn.addEventListener('click', () => {
-            try {
-              sessionStorage.setItem('store_arrival_onboarding_session_done', '1');
-            } catch (e) {}
-            overlay.classList.add('is-closing');
-            setTimeout(() => {
-              document.documentElement.classList.add('is-onboarding-dismissed');
-              overlay.classList.add('hidden');
-              overlay.classList.remove('flex', 'is-closing');
-            }, 420);
-          });
-        }
-      })();
-
-      generateAppIcons();
-      updateOfficeCallLink();
-      initTimeSelectOptions();
-      updateClock();
-      setInterval(updateClock, 10000);
-
-      if (isAdminMode) {
-        document.getElementById('fixed-car-label').classList.add('hidden');
-        const switcherBtn = document.getElementById('admin-car-switcher-btn');
-        const switcherLabel = document.getElementById('admin-car-btn-label');
-        const carModal = document.getElementById('admin-car-modal');
-        const carGrid = document.getElementById('admin-car-grid');
-
-        switcherBtn.classList.remove('hidden');
-        switcherBtn.classList.add('inline-flex');
-        switcherLabel.textContent = `${excelCarIndex}号車`;
-
-        function renderAdminCarButtons() {
-          carGrid.innerHTML = '';
-          for (let c = 0; c <= 34; c++) {
-            const btn = document.createElement('button');
-            btn.type = 'button';
-            const isSelected = (c === excelCarIndex);
-            btn.className = isSelected
-              ? 'py-2.5 rounded-xl bg-violet-600 text-white font-black text-sm shadow-xs tabular-nums'
-              : 'py-2.5 rounded-xl bg-white border border-zinc-200/90 text-zinc-800 active:bg-violet-50 font-extrabold text-sm tabular-nums';
-            btn.textContent = `${c}号車`;
-            btn.addEventListener('click', () => {
-              excelCarIndex = c;
-              localStorage.setItem('store_arrival_car_index', String(c));
-              switcherLabel.textContent = `${c}号車`;
-              course1Code = String(100 + excelCarIndex);
-              course2Code = String(200 + excelCarIndex);
-              carModal.classList.add('hidden');
-              carModal.classList.remove('flex');
-              fetchSheetData();
-            });
-            carGrid.appendChild(btn);
-          }
-        }
-
-        switcherBtn.addEventListener('click', () => {
-          renderAdminCarButtons();
-          carModal.classList.remove('hidden');
-          carModal.classList.add('flex');
-        });
-
-        document.getElementById('close-admin-car-modal-btn').addEventListener('click', () => {
-          carModal.classList.add('hidden');
-          carModal.classList.remove('flex');
-        });
-
-        carModal.addEventListener('click', (e) => {
-          if (e.target.id === 'admin-car-modal') {
-            carModal.classList.add('hidden');
-            carModal.classList.remove('flex');
-          }
-        });
-      }
-
-      document.addEventListener('click', (e) => {
-        const btn = e.target.closest('button');
-        if (!btn) return;
-        if (['submit-arrival-btn', 'submit-holiday-btn', 'submit-extra-btn', 'urgent-confirm-btn', 'urgent-open-chat-btn'].includes(btn.id)) return;
-        triggerWaterDropTap();
-      }, true);
-
-      document.addEventListener('pointerdown', () => {
-        unlockAudioOnFirstGesture();
-        triggerSmartBackgroundSync(4000);
-      }, { passive: true, capture: true });
-
-      document.addEventListener('touchstart', () => {
-        unlockAudioOnFirstGesture();
-      }, { passive: true, capture: true });
-
-      document.addEventListener('click', () => {
-        unlockAudioOnFirstGesture();
-        triggerSmartBackgroundSync(4000);
-      }, { passive: true, capture: true });
-
-      document.getElementById('tab-course-1').addEventListener('click', () => {
-        activeCourseType = '1';
-        renderStoreList();
-      });
-      document.getElementById('tab-course-2').addEventListener('click', () => {
-        if (isSingleCourseCar) return;
-        activeCourseType = '2';
-        renderStoreList();
-      });
-
-      document.getElementById('prev-day-btn').addEventListener('click', () => {
-        deliveryDate.setDate(deliveryDate.getDate() - 1);
-        fetchSheetData();
-      });
-      document.getElementById('next-day-btn').addEventListener('click', () => {
-        const todayEff = getInitialDeliveryDate();
-        const nextCandidate = new Date(deliveryDate.getFullYear(), deliveryDate.getMonth(), deliveryDate.getDate() + 1);
-        if (isAtOrAfterCurrentDeliveryDate() || nextCandidate.getTime() > todayEff.getTime()) {
-          showToast('翌日分は午前6時（6:00）以降に切り替わります');
-          return;
-        }
-        deliveryDate.setDate(deliveryDate.getDate() + 1);
-        fetchSheetData();
-      });
-
-      let lastReloadTapTime = 0;
-      document.getElementById('reload-sheet-btn').addEventListener('click', () => {
-        const nowTap = Date.now();
-        if (nowTap - lastReloadTapTime < 700) {
-          try {
-            sessionStorage.setItem('store_arrival_reloading', '1');
-          } catch (e) {}
-          setConnectionBadge('loading', '更新中...');
-          const url = new URL(window.location.href);
-          url.searchParams.set('v', String(nowTap));
-          url.searchParams.set('reloading', '1');
-          window.location.replace(url.toString());
-          return;
-        }
-        lastReloadTapTime = nowTap;
-
-        const reloadBtn = document.getElementById('reload-sheet-btn');
-        const reloadIcon = reloadBtn.querySelector('svg');
-        if (reloadIcon) {
-          reloadIcon.style.transition = 'transform 0.55s cubic-bezier(0.22, 1, 0.36, 1)';
-          reloadIcon.style.transform = 'rotate(360deg)';
-        }
-        reloadBtn.classList.add('ring-2', 'ring-blue-400', 'bg-blue-50', 'text-blue-600');
-        setConnectionBadge('loading', '更新中...');
-        fetchSheetData().then(() => {
-          updateChatUnreadBadge();
-          const badgeEl = document.getElementById('chat-unread-count');
-          if (badgeEl) {
-            badgeEl.style.transition = 'transform 0.25s ease';
-            badgeEl.style.transform = 'scale(1.35)';
-            setTimeout(() => { badgeEl.style.transform = 'scale(1)'; }, 250);
-          }
-          setTimeout(() => {
-            if (reloadIcon) {
-              reloadIcon.style.transition = 'none';
-              reloadIcon.style.transform = 'rotate(0deg)';
-            }
-            reloadBtn.classList.remove('ring-2', 'ring-blue-400', 'bg-blue-50', 'text-blue-600');
-          }, 550);
-        });
-      });
-
-      document.getElementById('close-arrival-modal-btn').addEventListener('click', closeArrivalModal);
-      document.getElementById('arrival-modal').addEventListener('click', (e) => {
-        if (e.target.id === 'arrival-modal') closeArrivalModal();
-      });
-
-      document.getElementById('set-now-btn').addEventListener('click', () => {
-        const now = new Date();
-        const hVal = pad2(now.getHours());
-        const mVal = pad2(now.getMinutes());
-        document.getElementById('select-hour').value = hVal;
-        document.getElementById('select-minute').value = mVal;
-        if (hourWheelController) hourWheelController.setValue(hVal, true);
-        if (minuteWheelController) minuteWheelController.setValue(mVal, true);
-        updateModalDiffPreview();
-      });
-
-      document.getElementById('submit-arrival-btn').addEventListener('click', () => handleRecordSubmission('normal'));
-      document.getElementById('submit-holiday-btn').addEventListener('click', () => handleRecordSubmission('holiday'));
-      document.getElementById('submit-extra-btn').addEventListener('click', () => handleRecordSubmission('extra'));
-
-      document.getElementById('open-gas-modal-btn').addEventListener('click', () => {
-        document.getElementById('gas-url-input').value = gasWebAppUrl;
-        const phoneInput = document.getElementById('office-phone-input');
-        if (phoneInput) phoneInput.value = officePhoneNumber;
-        initQrCarSelector();
-        const modal = document.getElementById('gas-modal');
-        modal.classList.remove('hidden');
-        modal.classList.add('flex');
-      });
-
-      document.getElementById('close-gas-modal-btn').addEventListener('click', () => {
-        const modal = document.getElementById('gas-modal');
-        modal.classList.add('hidden');
-        modal.classList.remove('flex');
-      });
-
-      document.getElementById('save-gas-url-btn').addEventListener('click', () => {
-        gasWebAppUrl = document.getElementById('gas-url-input').value.trim();
-        localStorage.setItem('store_arrival_gas_url', gasWebAppUrl);
-
-        const phoneInput = document.getElementById('office-phone-input');
-        if (phoneInput) {
-          officePhoneNumber = phoneInput.value.trim();
-          localStorage.setItem('store_arrival_office_phone', officePhoneNumber);
-          updateOfficeCallLink();
-        }
-
-        const modal = document.getElementById('gas-modal');
-        modal.classList.add('hidden');
-        modal.classList.remove('flex');
-        fetchSheetData();
-      });
-
-      document.getElementById('chat-office-call-link').addEventListener('click', (e) => {
-        const cleanNum = String(officePhoneNumber || '').replace(/[^0-9+*#]/g, '');
-        if (!cleanNum) {
-          e.preventDefault();
-          showToast('⚠️ 歯車（⚙）から運行携帯の電話番号を登録してください');
-        }
-      });
-
-      let currentInviteUrl = '';
-      function initQrCarSelector() {
-        const sel = document.getElementById('qr-car-select');
-        if (sel.options.length === 0) {
-          const adminOpt = document.createElement('option');
-          adminOpt.value = 'admin';
-          adminOpt.textContent = '★運行管理用（全号車切替）';
-          sel.appendChild(adminOpt);
-          for (let c = 0; c <= 34; c++) {
-            const opt = document.createElement('option');
-            opt.value = String(c);
-            opt.textContent = `${c}号車`;
-            sel.appendChild(opt);
-          }
-        }
-        sel.value = isAdminMode ? 'admin' : String(excelCarIndex);
-        renderQrCodeForSelectedCar();
-      }
-
-      function renderQrCodeForSelectedCar() {
-        const inputUrl = document.getElementById('gas-url-input').value.trim() || gasWebAppUrl;
-        const phoneInput = document.getElementById('office-phone-input');
-        const currentPhone = (phoneInput ? phoneInput.value.trim() : '') || officePhoneNumber;
-        const targetVal = document.getElementById('qr-car-select').value;
-        const previewBox = document.getElementById('qr-preview-box');
-
-        if (!inputUrl) {
-          previewBox.classList.add('hidden');
-          return;
-        }
-
-        const basePageUrl = window.location.href.split('?')[0];
-        const isTargetAdmin = (targetVal === 'admin');
-        const shareObj = isTargetAdmin
-          ? { car: '0', admin: '1', gas: inputUrl }
-          : { car: targetVal, gas: inputUrl };
-        if (currentPhone) shareObj.tel = currentPhone;
-        const shareParams = new URLSearchParams(shareObj);
-        currentInviteUrl = `${basePageUrl}?${shareParams.toString()}`;
-
-        document.getElementById('qr-target-label').textContent = isTargetAdmin
-          ? '★運行管理用（全号車切替）QRコード'
-          : `${targetVal}号車 専用QRコード`;
-        document.getElementById('qr-url-text').textContent = currentInviteUrl;
-        const qrContainer = document.getElementById('qr-code-canvas');
-        qrContainer.innerHTML = '';
-        if (typeof QRCode !== 'undefined') {
-          new QRCode(qrContainer, {
-            text: currentInviteUrl,
-            width: 176,
-            height: 176,
-            colorDark: '#0f172a',
-            colorLight: '#ffffff',
-            correctLevel: QRCode.CorrectLevel.M
-          });
-        }
-        previewBox.classList.remove('hidden');
-      }
-
-      document.getElementById('generate-qr-btn').addEventListener('click', () => {
-        const inputUrl = document.getElementById('gas-url-input').value.trim();
-        if (!inputUrl) {
-          showToast('先に上の欄にGAS ウェブアプリURLを入力してください');
-          return;
-        }
-        gasWebAppUrl = inputUrl;
-        localStorage.setItem('store_arrival_gas_url', gasWebAppUrl);
-        renderQrCodeForSelectedCar();
-        showToast('専用QRコードを表示しました');
-      });
-
-      document.getElementById('qr-car-select').addEventListener('change', renderQrCodeForSelectedCar);
-
-      document.getElementById('copy-invite-url-btn').addEventListener('click', () => {
-        if (!currentInviteUrl) return;
-        const tempInput = document.createElement('input');
-        tempInput.value = currentInviteUrl;
-        document.body.appendChild(tempInput);
-        tempInput.select();
-        document.execCommand('copy');
-        document.body.removeChild(tempInput);
-        showToast('配布用URLをコピーしました');
-      });
-
-      document.getElementById('open-history-btn').addEventListener('click', () => {
-        renderHistoryList();
-        const modal = document.getElementById('history-modal');
-        modal.classList.remove('hidden');
-        modal.classList.add('flex');
-      });
-
-      document.getElementById('close-history-modal-btn').addEventListener('click', () => {
-        const modal = document.getElementById('history-modal');
-        modal.classList.add('hidden');
-        modal.classList.remove('flex');
-      });
-
-      function isMessageFromOffice(m) {
-        const s = String(m.sender ?? m.from ?? m.type ?? m.role ?? '').trim().toLowerCase();
-        return s === 'office' || s === '事務所' || s === 'admin' || s === 'manager' || s === '運行';
-      }
-
-      function isMessageUnconfirmed(m) {
-        const c = m.confirmed ?? m.isConfirmed ?? m.read ?? m.status ?? '';
-        if (c === true || c === 1) return false;
-        const str = String(c).trim().toLowerCase();
-        if (str === 'true' || str === '1' || str === '確認済' || str === '確認済み' || str === 'ok' || str === 'read') {
-          return false;
-        }
-        return true;
-      }
-
-      function updateChatUnreadBadge(rawGasData = null) {
-        const badgeEl = document.getElementById('chat-unread-count');
-        if (!badgeEl) return;
-        const deletedIds = JSON.parse(localStorage.getItem('store_deleted_chat_ids') || '[]');
-        const confirmedIds = JSON.parse(localStorage.getItem('store_confirmed_chat_ids') || '[]');
-        const list = Array.isArray(chatMessagesList) ? chatMessagesList : [];
-        let hasBrandNewOfficeMsg = false;
-        const unconfirmedItems = [];
-
-        const currentOfficeIds = new Set();
-        let unread = list.filter((m) => {
-          const msgKey = String(m.id || `${m.sender}_${m.time}_${m.text}`);
-          if (deletedIds.includes(msgKey)) return false;
-          if (isMessageFromOffice(m)) {
-            currentOfficeIds.add(msgKey);
-            const unconf = isMessageUnconfirmed(m) && !confirmedIds.includes(msgKey);
-            if (unconf) {
-              unconfirmedItems.push({
-                id: m.id || '',
-                msgKey: msgKey,
-                time: m.time ? `${m.time} 送信` : '新着メッセージ',
-                text: m.text || '（画像メッセージが届いています）'
-              });
-              if (hasInitializedMessageIds && !knownOfficeMessageIds.has(msgKey)) {
-                hasBrandNewOfficeMsg = true;
-              }
-            }
-            return unconf;
-          }
-          return false;
-        }).length;
-
-        if (activeDispatchMemo && (activeDispatchMemo.message || activeDispatchMemo.text)) {
-          const memoText = activeDispatchMemo.message || activeDispatchMemo.text;
-          const memoKey = String(activeDispatchMemo.memoId || activeDispatchMemo.id || `office_${activeDispatchMemo.sentAt}_${memoText}`);
-          if (!deletedIds.includes(memoKey)) {
-            currentOfficeIds.add(memoKey);
-            const unconf = isMessageUnconfirmed(activeDispatchMemo) && !confirmedIds.includes(memoKey);
-            if (unconf) {
-              if (!unconfirmedItems.some((it) => it.msgKey === memoKey || (activeDispatchMemo.memoId && it.id === activeDispatchMemo.memoId))) {
-                unconfirmedItems.push({
-                  id: activeDispatchMemo.memoId || activeDispatchMemo.id || '',
-                  msgKey: memoKey,
-                  time: activeDispatchMemo.sentAt ? `${activeDispatchMemo.sentAt} 送信` : '新着メッセージ',
-                  text: memoText
-                });
-              }
-              if (hasInitializedMessageIds && !knownOfficeMessageIds.has(memoKey)) {
-                hasBrandNewOfficeMsg = true;
-              }
-              if (unread === 0) unread = 1;
-            }
-          }
-        }
-
-        if (unread === 0 && rawGasData && typeof rawGasData.unreadCount === 'number' && rawGasData.unreadCount > 0) {
-          unread = rawGasData.unreadCount;
-        }
-
-        knownOfficeMessageIds = currentOfficeIds;
-        hasInitializedMessageIds = true;
-
-        badgeEl.textContent = String(unread);
-        if (unread > 0) {
-          badgeEl.classList.add('animate-bounce');
-          if (unread > lastKnownUnreadCount || hasBrandNewOfficeMsg) {
-            triggerDispatchMemoAlertSound();
-          }
-        } else {
-          badgeEl.classList.remove('animate-bounce');
-        }
-        lastKnownUnreadCount = unread;
-
-        renderUrgentMessagePopup(unconfirmedItems);
-      }
-
-      let currentUrgentUnconfirmedList = [];
-      let lastRenderedUrgentKey = '';
-
-      function renderUrgentMessagePopup(unconfirmedItems) {
-        currentUrgentUnconfirmedList = Array.isArray(unconfirmedItems) ? unconfirmedItems : [];
-        const overlay = document.getElementById('urgent-message-overlay');
-        const card = document.getElementById('urgent-message-card');
-        if (!overlay || !card) return;
-
-        const chatScreenEl = document.getElementById('chat-sub-screen');
-        const isChatOpen = chatScreenEl && !chatScreenEl.classList.contains('hidden');
-
-        if (currentUrgentUnconfirmedList.length === 0 || isChatOpen) {
-          overlay.classList.add('hidden');
-          overlay.classList.remove('flex');
-          lastRenderedUrgentKey = '';
-          return;
-        }
-
-        const topItem = currentUrgentUnconfirmedList[0];
-        document.getElementById('urgent-sent-time').textContent = topItem.time;
-        document.getElementById('urgent-message-body').textContent = topItem.text;
-
-        const countBadge = document.getElementById('urgent-count-badge');
-        if (countBadge) {
-          if (currentUrgentUnconfirmedList.length > 1) {
-            countBadge.textContent = `残り ${currentUrgentUnconfirmedList.length}件`;
-            countBadge.classList.remove('hidden');
-          } else {
-            countBadge.classList.add('hidden');
-          }
-        }
-
-        const wasHidden = overlay.classList.contains('hidden');
-        overlay.classList.remove('hidden');
-        overlay.classList.add('flex');
-
-        if (wasHidden || lastRenderedUrgentKey !== topItem.msgKey) {
-          lastRenderedUrgentKey = topItem.msgKey;
-          card.classList.remove('urgent-card-enter');
-          void card.offsetWidth;
-          card.classList.add('urgent-card-enter');
-        }
-      }
-
-      async function handleUrgentPopupConfirm(openChatAfter = false) {
-        if (currentUrgentUnconfirmedList.length === 0) return;
-        triggerUrgentConfirmEnergeticTone();
-
-        const targetItem = currentUrgentUnconfirmedList[0];
-        const confirmedIds = JSON.parse(localStorage.getItem('store_confirmed_chat_ids') || '[]');
-        [targetItem.id, targetItem.msgKey].forEach((k) => {
-          if (k && !confirmedIds.includes(String(k))) {
-            confirmedIds.push(String(k));
-          }
-        });
-        localStorage.setItem('store_confirmed_chat_ids', JSON.stringify(confirmedIds.slice(-100)));
-
-        if (Array.isArray(chatMessagesList)) {
-          chatMessagesList.forEach((m) => {
-            const mKey = String(m.id || `${m.sender}_${m.time}_${m.text}`);
-            if ((targetItem.id && String(m.id) === String(targetItem.id)) || mKey === targetItem.msgKey) {
-              m.confirmed = true;
-            }
-          });
-        }
-        if (activeDispatchMemo) {
-          const memoKey = String(activeDispatchMemo.memoId || activeDispatchMemo.id || `office_${activeDispatchMemo.sentAt}_${activeDispatchMemo.message || activeDispatchMemo.text}`);
-          if ((targetItem.id && String(activeDispatchMemo.memoId) === String(targetItem.id)) || memoKey === targetItem.msgKey) {
-            activeDispatchMemo = null;
-          }
-        }
-
-        updateChatUnreadBadge();
-        renderChatMessages();
-
-        if (gasWebAppUrl) {
-          fetch(gasWebAppUrl, {
-            method: 'POST',
-            mode: 'no-cors',
-            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            body: JSON.stringify({
-              action: 'confirmMemo',
-              excelCarIndex: excelCarIndex,
-              memoId: targetItem.id || ''
-            })
-          }).catch(() => {});
-        }
-
-        if (openChatAfter) {
-          const overlay = document.getElementById('urgent-message-overlay');
-          if (overlay) {
-            overlay.classList.add('hidden');
-            overlay.classList.remove('flex');
-          }
-          document.getElementById('open-chat-screen-btn').click();
-        } else {
-          showToast('事務所へ「確認しました」を送信しました');
-        }
-      }
-
-      document.getElementById('urgent-confirm-btn').addEventListener('click', () => handleUrgentPopupConfirm(false));
-      document.getElementById('urgent-open-chat-btn').addEventListener('click', () => handleUrgentPopupConfirm(true));
-
-      function renderChatMessages() {
-        const container = document.getElementById('chat-messages-container');
-        if (!container) return;
-        container.innerHTML = '';
-
-        // ① メッセージ画面中央の日付バッジ（12/1(金)形式）
-        const dateHeader = document.createElement('div');
-        dateHeader.className = 'flex justify-center my-1 shrink-0';
-        dateHeader.innerHTML = `<span class="bg-slate-900/25 text-white text-[11px] font-extrabold px-3.5 py-1 rounded-full tabular-nums shadow-2xs">${getFormattedDeliveryDateWithDay()}</span>`;
-        container.appendChild(dateHeader);
-
-        const deletedIds = JSON.parse(localStorage.getItem('store_deleted_chat_ids') || '[]');
-        const confirmedIds = JSON.parse(localStorage.getItem('store_confirmed_chat_ids') || '[]');
-        const combined = Array.isArray(chatMessagesList) ? [...chatMessagesList] : [];
-        if (activeDispatchMemo && (activeDispatchMemo.message || activeDispatchMemo.text)) {
-          const memoText = activeDispatchMemo.message || activeDispatchMemo.text;
-          const memoId = activeDispatchMemo.memoId || activeDispatchMemo.id || '';
-          const alreadyIncluded = combined.some((m) => (memoId && String(m.id) === String(memoId)) || (isMessageFromOffice(m) && m.text === memoText));
-          if (!alreadyIncluded) {
-            combined.unshift({
-              id: memoId,
-              sender: 'office',
-              text: memoText,
-              time: activeDispatchMemo.sentAt || '',
-              confirmed: !isMessageUnconfirmed(activeDispatchMemo)
-            });
-          }
-        }
-
-        const visibleMessages = combined.filter((msg) => {
-          const msgKey = String(msg.id || `${msg.sender}_${msg.time}_${msg.text}`);
-          return !deletedIds.includes(msgKey);
-        });
-
-        if (visibleMessages.length === 0) {
-          const emptyEl = document.createElement('div');
-          emptyEl.className = 'text-center text-base font-extrabold text-slate-500 py-12';
-          emptyEl.textContent = '現在メッセージはありません';
-          container.appendChild(emptyEl);
-          return;
-        }
-
-        visibleMessages.forEach((msg) => {
-          const isOffice = isMessageFromOffice(msg);
-          const msgKey = String(msg.id || `${msg.sender}_${msg.time}_${msg.text}`);
-          const wrap = document.createElement('div');
-          wrap.className = `flex flex-col ${isOffice ? 'items-start' : 'items-end'} w-full`;
-
-          if (isOffice) {
-            const nameTag = document.createElement('span');
-            nameTag.className = 'text-[11px] font-black text-slate-700 mb-1 ml-2';
-            nameTag.textContent = '🏢 事務所（運行管理）';
-            wrap.appendChild(nameTag);
-          }
-
-          const rowLine = document.createElement('div');
-          rowLine.className = `flex items-end gap-1.5 max-w-[88%] ${isOffice ? 'flex-row' : 'flex-row-reverse'}`;
-
-          const bubble = document.createElement('div');
-          bubble.className = isOffice
-            ? 'line-bubble-office bg-white text-slate-900 px-3.5 py-2.5 shadow-xs space-y-2 border border-slate-200/80'
-            : 'line-bubble-driver bg-blue-600 text-white px-3.5 py-2.5 shadow-xs space-y-2';
-
-          let pressTimer = null;
-          const startPress = () => {
-            pressTimer = setTimeout(() => {
-              if (navigator.vibrate) navigator.vibrate(25);
-              openChatDeleteConfirm(msgKey, msg.text || '（画像メッセージ）');
-            }, 600);
-          };
-          const cancelPress = () => {
-            if (pressTimer) {
-              clearTimeout(pressTimer);
-              pressTimer = null;
-            }
-          };
-          bubble.addEventListener('touchstart', startPress, { passive: true });
-          bubble.addEventListener('touchend', cancelPress);
-          bubble.addEventListener('touchmove', cancelPress);
-          bubble.addEventListener('mousedown', startPress);
-          bubble.addEventListener('mouseup', cancelPress);
-          bubble.addEventListener('mouseleave', cancelPress);
-          bubble.addEventListener('contextmenu', (ev) => {
-            ev.preventDefault();
-            openChatDeleteConfirm(msgKey, msg.text || '（画像メッセージ）');
-          });
-
-          if (msg.imageData) {
-            const imgEl = document.createElement('img');
-            imgEl.src = msg.imageData;
-            imgEl.alt = '添付写真';
-            imgEl.className = 'rounded-xl max-h-48 w-auto object-cover border border-black/10';
-            bubble.appendChild(imgEl);
-          }
-
-          if (msg.text) {
-            const p = document.createElement('p');
-            p.className = 'text-sm font-bold leading-relaxed whitespace-pre-wrap break-words';
-            p.textContent = msg.text;
-            bubble.appendChild(p);
-          }
-
-          if (isOffice) {
-            const isConfirmed = !isMessageUnconfirmed(msg) || confirmedIds.includes(msgKey);
-            const okBtn = document.createElement('button');
-            okBtn.type = 'button';
-            okBtn.className = isConfirmed
-              ? 'w-full py-1.5 px-3 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-900 font-black text-xs flex items-center justify-center gap-1.5 transition'
-              : 'w-full py-2 px-3 rounded-xl bg-rose-50 hover:bg-rose-100 active:scale-95 border border-rose-200 text-rose-900 font-black text-xs flex items-center justify-center gap-1.5 transition cursor-pointer';
-            okBtn.innerHTML = isConfirmed
-              ? '<span class="ok-pill px-2 py-0.5 rounded-full bg-emerald-500 text-white text-[10px] font-black">OK</span><span>確認済</span>'
-              : '<span class="ok-pill px-2 py-0.5 rounded-full bg-slate-300 text-slate-600 text-[10px] font-black transition-all">OK</span><span>タップして確認完了</span>';
-
-            if (!isConfirmed) {
-              okBtn.addEventListener('click', () => {
-                if (okBtn.dataset.sending === '1') return;
-                okBtn.dataset.sending = '1';
-
-                const okPill = okBtn.querySelector('.ok-pill');
-                if (okPill) {
-                  okPill.classList.remove('bg-slate-300', 'text-slate-600');
-                  okPill.classList.add('bg-emerald-500', 'text-white', 'scale-110');
-                }
-                okBtn.classList.remove('bg-rose-50', 'border-rose-200', 'text-rose-900');
-                okBtn.classList.add('bg-emerald-50', 'border-emerald-300', 'text-emerald-900');
-                triggerDialSelectChime();
-
-                setTimeout(async () => {
-                  msg.confirmed = true;
-                  if (msg.id) {
-                    const confirmedIds = JSON.parse(localStorage.getItem('store_confirmed_chat_ids') || '[]');
-                    if (!confirmedIds.includes(String(msg.id))) {
-                      confirmedIds.push(String(msg.id));
-                      localStorage.setItem('store_confirmed_chat_ids', JSON.stringify(confirmedIds.slice(-100)));
-                    }
-                  }
-                  if (activeDispatchMemo && (!msg.id || activeDispatchMemo.memoId === msg.id)) {
-                    activeDispatchMemo = null;
-                  }
-                  updateChatUnreadBadge();
-                  renderChatMessages();
-                  showToast('事務所へ「確認しました」を送信しました');
-                  if (gasWebAppUrl) {
-                    try {
-                      await fetch(gasWebAppUrl, {
-                        method: 'POST',
-                        mode: 'no-cors',
-                        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-                        body: JSON.stringify({
-                          action: 'confirmMemo',
-                          excelCarIndex: excelCarIndex,
-                          memoId: msg.id || ''
-                        })
-                      });
-                      setTimeout(() => {
-                        fetchSheetData(true);
-                      }, 1000);
-                    } catch (e) {}
-                  }
-                }, 380);
-              });
-            }
-            bubble.appendChild(okBtn);
-          }
-
-          const timeTag = document.createElement('span');
-          timeTag.className = 'text-[11px] font-extrabold text-slate-600 tabular-nums shrink-0 pb-0.5';
-          timeTag.textContent = msg.time || '';
-
-          if (isOffice) {
-            rowLine.appendChild(bubble);
-            rowLine.appendChild(timeTag);
-          } else {
-            rowLine.appendChild(timeTag);
-            rowLine.appendChild(bubble);
-          }
-
-          wrap.appendChild(rowLine);
-          container.appendChild(wrap);
-        });
-
-        container.scrollTop = container.scrollHeight;
-      }
-
-      window.refreshLiveChatMessages = function() {
-        const chatScreenEl = document.getElementById('chat-sub-screen');
-        if (chatScreenEl && !chatScreenEl.classList.contains('hidden')) {
-          renderChatMessages();
-        }
-      };
-
-      let pendingDeleteMsgKey = '';
-      function openChatDeleteConfirm(msgKey, previewText) {
-        pendingDeleteMsgKey = msgKey;
-        const modal = document.getElementById('chat-delete-modal');
-        const previewEl = document.getElementById('chat-delete-preview');
-        if (previewEl) previewEl.textContent = previewText;
-        if (modal) {
-          modal.classList.remove('hidden');
-          modal.classList.add('flex');
-        }
-      }
-
-      document.getElementById('cancel-chat-delete-btn').addEventListener('click', () => {
-        pendingDeleteMsgKey = '';
-        const modal = document.getElementById('chat-delete-modal');
-        modal.classList.add('hidden');
-        modal.classList.remove('flex');
-      });
-
-      document.getElementById('confirm-chat-delete-btn').addEventListener('click', () => {
-        if (pendingDeleteMsgKey) {
-          const deletedIds = JSON.parse(localStorage.getItem('store_deleted_chat_ids') || '[]');
-          if (!deletedIds.includes(pendingDeleteMsgKey)) {
-            deletedIds.push(pendingDeleteMsgKey);
-            localStorage.setItem('store_deleted_chat_ids', JSON.stringify(deletedIds));
-          }
-          chatMessagesList = (Array.isArray(chatMessagesList) ? chatMessagesList : []).filter(
-            (m) => String(m.id || `${m.sender}_${m.time}_${m.text}`) !== pendingDeleteMsgKey
-          );
-          if (activeDispatchMemo) {
-            const memoKey = String(activeDispatchMemo.memoId || `office_${activeDispatchMemo.sentAt}_${activeDispatchMemo.message}`);
-            if (memoKey === pendingDeleteMsgKey) {
-              activeDispatchMemo = null;
-            }
-          }
-          updateChatUnreadBadge();
-          renderChatMessages();
-          showToast('メッセージを削除しました');
-        }
-        pendingDeleteMsgKey = '';
-        const modal = document.getElementById('chat-delete-modal');
-        modal.classList.add('hidden');
-        modal.classList.remove('flex');
-      });
-
-      let isChatHistoryPushed = false;
-
-      function hideChatSubScreenUI() {
-        const screen = document.getElementById('chat-sub-screen');
-        if (!screen) return;
-        screen.classList.add('hidden');
-        screen.classList.remove('flex');
-        screen.style.height = '';
-        screen.style.top = '';
-      }
-
-      window.addEventListener('popstate', () => {
-        const screen = document.getElementById('chat-sub-screen');
-        if (screen && !screen.classList.contains('hidden')) {
-          isChatHistoryPushed = false;
-          hideChatSubScreenUI();
-        }
-      });
-
-      document.getElementById('open-chat-screen-btn').addEventListener('click', () => {
-        document.getElementById('chat-header-title').textContent = `事務所連絡（${excelCarIndex}号車）`;
-        renderChatMessages();
-        const screen = document.getElementById('chat-sub-screen');
-        screen.classList.remove('hidden');
-        screen.classList.add('flex');
-        syncChatViewportHeight();
-        if (!isChatHistoryPushed) {
-          try {
-            window.history.pushState({ chatSubScreen: true }, '');
-            isChatHistoryPushed = true;
-          } catch (e) {}
-        }
-        if (gasWebAppUrl) fetchSheetData(true);
-      });
-
-      document.getElementById('close-chat-screen-btn').addEventListener('click', () => {
-        hideChatSubScreenUI();
-        updateChatUnreadBadge();
-        if (isChatHistoryPushed) {
-          isChatHistoryPushed = false;
-          try {
-            window.history.back();
-          } catch (e) {}
-        }
-      });
-
-      document.getElementById('chat-camera-btn').addEventListener('click', () => {
-        document.getElementById('chat-camera-input').click();
-      });
-
-      document.getElementById('chat-camera-input').addEventListener('change', (e) => {
-        const file = e.target.files && e.target.files[0];
-        if (!file) return;
-        const reader = new FileReader();
-        reader.onload = (ev) => {
-          const img = new Image();
-          img.onload = () => {
-            const canvas = document.createElement('canvas');
-            const maxDim = 640;
-            let w = img.width;
-            let h = img.height;
-            if (w > maxDim || h > maxDim) {
-              if (w > h) { h = Math.round(h * maxDim / w); w = maxDim; }
-              else { w = Math.round(w * maxDim / h); h = maxDim; }
-            }
-            canvas.width = w;
-            canvas.height = h;
-            canvas.getContext('2d').drawImage(img, 0, 0, w, h);
-            pendingChatImageBase64 = canvas.toDataURL('image/jpeg', 0.65);
-            document.getElementById('chat-photo-thumb').src = pendingChatImageBase64;
-            document.getElementById('chat-photo-preview-bar').classList.remove('hidden');
-          };
-          img.src = ev.target.result;
-        };
-        reader.readAsDataURL(file);
-      });
-
-      document.getElementById('chat-remove-photo-btn').addEventListener('click', () => {
-        pendingChatImageBase64 = '';
-        document.getElementById('chat-camera-input').value = '';
-        document.getElementById('chat-photo-preview-bar').classList.add('hidden');
-      });
-
-      async function sendDriverChatMessage() {
-        const inputEl = document.getElementById('chat-message-input');
-        const text = inputEl.value.trim();
-        if (!text && !pendingChatImageBase64) return;
-        triggerSendWhooshTone();
-        const now = new Date();
-        const timeStr = `${pad2(now.getHours())}:${pad2(now.getMinutes())}`;
-        const imgToSend = pendingChatImageBase64;
-        chatMessagesList.push({
-          id: 'DRV_LOCAL_' + Date.now(),
-          sender: 'driver',
-          text: text,
-          time: timeStr,
-          confirmed: true,
-          imageData: imgToSend
-        });
-        inputEl.value = '';
-        pendingChatImageBase64 = '';
-        document.getElementById('chat-camera-input').value = '';
-        document.getElementById('chat-photo-preview-bar').classList.add('hidden');
-        renderChatMessages();
-        updateChatUnreadBadge();
-        showToast('事務所へメッセージを送信しました');
-        if (gasWebAppUrl) {
-          try {
-            await fetch(gasWebAppUrl, {
-              method: 'POST',
-              mode: 'no-cors',
-              headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-              body: JSON.stringify({
-                action: 'sendDriverChat',
-                excelCarIndex: excelCarIndex,
-                message: text,
-                imageData: imgToSend,
-                sentAt: timeStr
-              })
-            });
-            setTimeout(() => fetchSheetData(true), 1200);
-          } catch (e) {}
-        }
-      }
-
-      const chatSendBtnEl = document.getElementById('chat-send-btn');
-      let lastDirectSendAt = 0;
-      const triggerOneTapSend = (e) => {
-        if (e) e.preventDefault();
-        const now = Date.now();
-        if (now - lastDirectSendAt < 350) return;
-        lastDirectSendAt = now;
-        sendDriverChatMessage();
-      };
-      chatSendBtnEl.addEventListener('pointerdown', triggerOneTapSend);
-      chatSendBtnEl.addEventListener('touchstart', triggerOneTapSend, { passive: false });
-      chatSendBtnEl.addEventListener('click', triggerOneTapSend);
-      document.getElementById('chat-message-input').addEventListener('keydown', (e) => {
-        if (e.key === 'Enter' && !e.isComposing) {
-          e.preventDefault();
-          sendDriverChatMessage();
-        }
-      });
-
-      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
-      let activeRecognition = null;
-      document.getElementById('chat-mic-btn').addEventListener('click', () => {
-        const micBtn = document.getElementById('chat-mic-btn');
-        const inputEl = document.getElementById('chat-message-input');
-        if (!SpeechRec) {
-          inputEl.focus();
-          showToast('キーボード右下の🎤マークから音声入力できます');
-          return;
-        }
-        if (activeRecognition) {
-          activeRecognition.stop();
-          activeRecognition = null;
-          micBtn.classList.remove('bg-rose-500', 'text-white', 'animate-pulse');
-          micBtn.classList.add('bg-slate-100', 'text-slate-700');
-          return;
-        }
-        try {
-          const rec = new SpeechRec();
-          rec.lang = 'ja-JP';
-          rec.interimResults = false;
-          rec.maxAlternatives = 1;
-          activeRecognition = rec;
-          micBtn.classList.remove('bg-slate-100', 'text-slate-700');
-          micBtn.classList.add('bg-rose-500', 'text-white', 'animate-pulse');
-          showToast('🎤 お話しください...');
-
-          rec.onresult = (event) => {
-            const transcript = event.results[0][0].transcript;
-            if (transcript) {
-              inputEl.value = inputEl.value ? `${inputEl.value} ${transcript}` : transcript;
-            }
-          };
-          rec.onerror = () => {
-            showToast('音声を認識できませんでした');
-          };
-          rec.onend = () => {
-            activeRecognition = null;
-            micBtn.classList.remove('bg-rose-500', 'text-white', 'animate-pulse');
-            micBtn.classList.add('bg-slate-100', 'text-slate-700');
-          };
-          rec.start();
-        } catch (err) {
-          inputEl.focus();
-        }
-      });
-
-      function syncChatViewportHeight() {
-        const screen = document.getElementById('chat-sub-screen');
-        if (!screen || screen.classList.contains('hidden')) return;
-        if (window.visualViewport) {
-          screen.style.height = `${window.visualViewport.height}px`;
-          screen.style.top = `${window.visualViewport.offsetTop}px`;
-        }
-        const container = document.getElementById('chat-messages-container');
-        if (container) container.scrollTop = container.scrollHeight;
-      }
-      if (window.visualViewport) {
-        window.visualViewport.addEventListener('resize', syncChatViewportHeight);
-        window.visualViewport.addEventListener('scroll', syncChatViewportHeight);
-      }
-      document.getElementById('chat-message-input').addEventListener('focus', () => {
-        setTimeout(syncChatViewportHeight, 120);
-        setTimeout(syncChatViewportHeight, 350);
-      });
-      document.getElementById('chat-message-input').addEventListener('blur', () => {
-        const screen = document.getElementById('chat-sub-screen');
-        if (screen) {
-          screen.style.height = '';
-          screen.style.top = '';
-        }
-      });
-
-      // ★初期データ読込（キャッシュ即時描画＋裏側GAS最新同期）
-      hasInitializedMessageIds = true;
-      renderStoreList();
-      if (gasWebAppUrl) {
-        fetchSheetData();
-      }
-
-      // ★アプリを開いている間、5秒ごとに安定して自動同期（連続通信詰まり防止）
-      setInterval(() => {
-        if (gasWebAppUrl && document.visibilityState === 'visible') {
-          fetchSheetData(true).then(() => {
-            updateChatUnreadBadge();
-          });
-        }
-      }, 5000);
-
-      // ★他のアプリやスリープから画面に戻った時に即座に裏側更新
-      document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'visible') {
-          isFetchingSheetData = false;
-          triggerSmartBackgroundSync(500);
-        }
-      });
-      window.addEventListener('focus', () => {
-        isFetchingSheetData = false;
-        triggerSmartBackgroundSync(500);
-      });
-    });
+    sel.addEventListener("change", refreshStatus);
+    refreshStatus();
+    setInterval(refreshStatus, 4000);
   </script>
 </body>
-</html>
+</html>`;
+}
