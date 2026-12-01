@@ -168,21 +168,6 @@
     html.is-onboarding-dismissed #onboarding-overlay {
       display: none !important;
     }
-    @keyframes popInBounce {
-      0% { opacity: 0; transform: scale(0.84) translateY(18px); }
-      70% { opacity: 1; transform: scale(1.02) translateY(-2px); }
-      100% { opacity: 1; transform: scale(1) translateY(0); }
-    }
-    @keyframes urgentPulseRing {
-      0%, 100% { box-shadow: 0 0 0 0 rgba(225, 29, 72, 0.45); }
-      50% { box-shadow: 0 0 0 12px rgba(225, 29, 72, 0); }
-    }
-    .urgent-card-enter {
-      animation: popInBounce 0.36s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-    }
-    .urgent-icon-pulse {
-      animation: urgentPulseRing 1.8s infinite;
-    }
     ::-webkit-scrollbar {
       width: 0px;
       background: transparent;
@@ -354,10 +339,12 @@
           <button type="button" id="close-arrival-modal-btn" class="w-9 h-9 rounded-full bg-white border border-zinc-200/90 text-zinc-500 hover:text-zinc-800 active:scale-95 flex items-center justify-center shrink-0 shadow-2xs">✕</button>
         </div>
 
-        <div class="space-y-2.5">
+        <div class="space-y-4">
           <div class="flex items-center justify-between px-1">
-            <span class="text-xs font-extrabold text-zinc-500">到着時刻（24時間制）</span>
-            <button type="button" id="set-now-btn" class="text-xs font-extrabold text-zinc-800 bg-white border border-zinc-200/90 hover:bg-zinc-50 active:scale-95 px-3 py-1.5 rounded-full transition shadow-2xs">現在時刻をセット</button>
+            <span class="text-xs font-extrabold text-zinc-500 tracking-wide">到着時刻を選択</span>
+            <button type="button" id="set-now-btn" class="text-xs font-extrabold text-zinc-800 bg-white border border-zinc-200/90 hover:bg-zinc-50 active:scale-95 px-3 py-1.5 rounded-full transition shadow-2xs">
+              現在時刻
+            </button>
           </div>
 
           <div class="bg-white rounded-3xl px-3 py-2.5 border border-zinc-200/85 shadow-[0_2px_12px_rgba(24,24,27,0.04)] relative">
@@ -400,14 +387,12 @@
             <button type="button" id="submit-arrival-btn" class="w-full py-4 rounded-2xl bg-sky-200/70 hover:bg-sky-200/90 backdrop-blur-xs active:scale-[0.99] text-sky-900 font-black text-base transition">
               入力時間を送信
             </button>
-            <div class="grid grid-cols-2 gap-2.5">
-              <button type="button" id="submit-holiday-btn" class="w-full py-3 rounded-2xl bg-amber-100/80 hover:bg-amber-100 active:scale-[0.99] text-amber-900 font-extrabold text-xs transition">
-                休業
-              </button>
-              <button type="button" id="submit-extra-btn" class="w-full py-3 rounded-2xl bg-violet-100/80 hover:bg-violet-100 active:scale-[0.99] text-violet-900 font-extrabold text-xs transition">
-                臨時便
-              </button>
-            </div>
+            <button type="button" id="submit-holiday-btn" class="w-full py-4 rounded-2xl bg-amber-200/70 hover:bg-amber-200/90 backdrop-blur-xs active:scale-[0.99] text-amber-900 font-black text-base transition">
+              「休業」として送信する
+            </button>
+            <button type="button" id="submit-extra-btn" class="w-full py-4 rounded-2xl bg-violet-200/70 hover:bg-violet-200/90 backdrop-blur-xs active:scale-[0.99] text-violet-900 font-black text-base transition">
+              「臨時便」として送信する
+            </button>
           </div>
         </div>
       </div>
@@ -554,71 +539,6 @@
       </div>
     </div>
 
-    <!-- 緊急メッセージ強制ポップアップ（未確認メッセージがある間、店舗一覧の操作をブロック） -->
-    <div id="urgent-message-overlay" class="fixed inset-0 z-[55] max-w-md mx-auto bg-slate-950/70 backdrop-blur-xs hidden items-center justify-center p-5">
-      <div id="urgent-message-card" class="urgent-card-enter w-full bg-white rounded-[2rem] overflow-hidden shadow-[0_24px_60px_rgba(15,23,42,0.55)] border-4 border-rose-600">
-        <div class="bg-gradient-to-r from-rose-600 via-red-600 to-rose-700 px-5 py-4 text-white flex items-center justify-between">
-          <div class="flex items-center gap-3">
-            <div class="w-11 h-11 rounded-2xl bg-white/20 border border-white/30 flex items-center justify-center urgent-icon-pulse shrink-0">
-              <svg class="w-6 h-6 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
-                <line x1="12" y1="9" x2="12" y2="13"/>
-                <line x1="12" y1="17" x2="12.01" y2="17"/>
-              </svg>
-            </div>
-            <div>
-              <div class="text-[11px] font-black tracking-widest uppercase text-rose-100">URGENT DISPATCH</div>
-              <div class="text-lg font-black leading-tight tracking-tight">事務所から緊急連絡</div>
-            </div>
-          </div>
-          <span id="urgent-count-badge" class="hidden px-2.5 py-1 rounded-full bg-white text-rose-700 text-xs font-black tabular-nums shadow-xs">
-            残り 1件
-          </span>
-        </div>
-
-        <div class="p-6 space-y-4 bg-white">
-          <div class="flex items-center justify-between text-xs font-extrabold text-slate-500 border-b border-slate-100 pb-2.5">
-            <span class="inline-flex items-center gap-1.5 text-rose-600">
-              <span class="w-2 h-2 rounded-full bg-rose-600 animate-ping"></span>
-              未確認メッセージ
-            </span>
-            <span id="urgent-sent-time" class="tabular-nums bg-slate-100 text-slate-700 px-2.5 py-0.5 rounded-full">--:-- 送信</span>
-          </div>
-
-          <div class="bg-rose-50/85 border-2 border-rose-200 rounded-2xl p-4 min-h-[100px] flex items-center">
-            <p id="urgent-message-body" class="text-[1.2rem] leading-[1.6] font-black text-slate-900 whitespace-pre-wrap break-words w-full"></p>
-          </div>
-
-          <div class="bg-amber-50 border border-amber-300/90 rounded-2xl px-3.5 py-2.5 flex items-start gap-2.5">
-            <span class="text-base leading-none mt-0.5 shrink-0">💬</span>
-            <p class="text-[12px] leading-[1.5] font-extrabold text-amber-950">
-              通話での連絡が出来ない場合は下の<span class="underline decoration-amber-600 decoration-2">「メッセージ画面を見る」</span>から返信して下さい。
-            </p>
-          </div>
-
-          <p class="text-center text-[11px] font-extrabold text-slate-400">
-            ※下のボタンを押すまで店着入力はロックされます
-          </p>
-
-          <div class="space-y-2.5 pt-0.5">
-            <button type="button" id="urgent-confirm-btn" class="w-full py-4 px-5 rounded-2xl bg-gradient-to-b from-rose-600 to-red-700 hover:from-rose-500 hover:to-red-600 active:scale-[0.98] text-white font-black text-lg tracking-wide shadow-sm flex items-center justify-center gap-2.5 transition cursor-pointer">
-              <svg class="w-6 h-6 text-white shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
-                <polyline points="20 6 9 17 4 12"/>
-              </svg>
-              <span>OK（確認しました）</span>
-            </button>
-
-            <button type="button" id="urgent-open-chat-btn" class="w-full py-3.5 px-3 rounded-2xl bg-blue-600 hover:bg-blue-700 active:scale-[0.98] text-white font-black text-[13px] tracking-tight shadow-sm flex items-center justify-center gap-1.5 transition cursor-pointer whitespace-nowrap">
-              <svg class="w-4 h-4 text-white shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
-              </svg>
-              <span class="whitespace-nowrap">メッセージ画面を見る（返信はこちら）</span>
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
-
     <!-- トースト通知 -->
     <div id="toast-banner" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2.5 rounded-full bg-zinc-900 text-white text-xs font-extrabold shadow-xl whitespace-nowrap">
       通知メッセージ
@@ -735,7 +655,6 @@
     let lastFetchTimestamp = 0;
     let isFetchingSheetData = false;
     let fetchingStartedAt = 0;
-    let currentFetchGeneration = 0;
     let lastKnownUnreadCount = 0;
     let knownOfficeMessageIds = new Set();
     let hasInitializedMessageIds = true;
@@ -1017,41 +936,716 @@
       } catch (e) {}
     }
 
-    // ★緊急ポップアップ「OK（確認しました）」押下時の元気な完了音（ピコンッ♪上昇2音）
-    function triggerUrgentConfirmEnergeticTone() {
-      try {
-        if (navigator.vibrate) navigator.vibrate([15, 25, 20]);
-        const ctx = getAudioCtx();
-        if (!ctx) return;
-        const play = () => {
-          const now = ctx.currentTime;
-          [
-            { freq: 1046.5, delay: 0, dur: 0.14, peak: 0.18 },
-            { freq: 1567.98, delay: 0.085, dur: 0.28, peak: 0.22 }
-          ].forEach((n) => {
-            const osc = ctx.createOscillator();
-            const gain = ctx.createGain();
-            osc.type = 'triangle';
-            osc.frequency.setValueAtTime(n.freq, now + n.delay);
-            gain.gain.setValueAtTime(0.001, now + n.delay);
-            gain.gain.linearRampToValueAtTime(n.peak, now + n.delay + 0.012);
-            gain.gain.exponentialRampToValueAtTime(0.0008, now + n.delay + n.dur);
-            osc.connect(gain);
-            gain.connect(ctx.destination);
-            osc.start(now + n.delay);
-            osc.stop(now + n.delay + n.dur + 0.02);
-          });
-        };
-        if (ctx.state === 'suspended') {
-          ctx.resume().then(play).catch(() => {});
-        } else {
-          play();
+    // ② iPhoneタイマー風 縦型ドラムホイール（前後回転エンドレス無限ループ＋慣性スクロール）
+    function createDrumWheel({ viewportId, reelId, hiddenInputId, maxCount, onValueChange }) {
+      const viewport = document.getElementById(viewportId);
+      const reel = document.getElementById(reelId);
+      const hiddenInput = document.getElementById(hiddenInputId);
+
+      const ITEM_HEIGHT = 44;
+      const VIEWPORT_HEIGHT = 168;
+      const CENTER_OFFSET = (VIEWPORT_HEIGHT - ITEM_HEIGHT) / 2;
+      const LOOP_CYCLES = 5;
+      const TOTAL_ITEMS = maxCount * LOOP_CYCLES;
+      const BASE_CYCLE_OFFSET = maxCount * 2;
+
+      reel.innerHTML = '';
+      const itemEls = [];
+      for (let i = 0; i < TOTAL_ITEMS; i++) {
+        const val = i % maxCount;
+        const div = document.createElement('div');
+        div.className = 'wheel-item tabular-nums';
+        div.textContent = pad2(val);
+        div.dataset.virtualIndex = String(i);
+        div.dataset.value = String(val);
+        reel.appendChild(div);
+        itemEls.push(div);
+      }
+
+      let currentOffset = -BASE_CYCLE_OFFSET * ITEM_HEIGHT;
+      let currentValue = 0;
+      let isDragging = false;
+      let startY = 0;
+      let startOffset = 0;
+      let lastTouchY = 0;
+      let lastTouchTime = 0;
+      let velocity = 0;
+      let animFrameId = null;
+
+      function normalizeInfiniteOffset(offset) {
+        const cyclePx = maxCount * ITEM_HEIGHT;
+        const minSafe = -(maxCount * 3.5) * ITEM_HEIGHT;
+        const maxSafe = -(maxCount * 1.5) * ITEM_HEIGHT;
+        let norm = offset;
+        while (norm > maxSafe) norm -= cyclePx;
+        while (norm < minSafe) norm += cyclePx;
+        return norm;
+      }
+
+      function renderWheel(offset, silent = false) {
+        currentOffset = normalizeInfiniteOffset(offset);
+        reel.style.transform = `translate3d(0, ${CENTER_OFFSET + currentOffset}px, 0)`;
+
+        const virtualFloat = -currentOffset / ITEM_HEIGHT;
+        const nearestVirtualIdx = Math.round(virtualFloat);
+        const modValue = ((nearestVirtualIdx % maxCount) + maxCount) % maxCount;
+
+        if (modValue !== currentValue) {
+          currentValue = modValue;
+          hiddenInput.value = pad2(currentValue);
+          if (!silent) triggerDialWheelTick();
+          if (onValueChange) onValueChange(pad2(currentValue));
         }
-      } catch (e) {}
+
+        const startRender = Math.max(0, nearestVirtualIdx - 4);
+        const endRender = Math.min(TOTAL_ITEMS - 1, nearestVirtualIdx + 4);
+
+        for (let i = startRender; i <= endRender; i++) {
+          const dist = i - virtualFloat;
+          const el = itemEls[i];
+          const angle = Math.max(-65, Math.min(65, dist * 22));
+          const scale = Math.max(0.76, 1 - Math.abs(dist) * 0.085);
+          el.style.transform = `perspective(240px) rotateX(${-angle}deg) scale(${scale})`;
+          if (i === nearestVirtualIdx) {
+            el.classList.add('is-selected');
+          } else {
+            el.classList.remove('is-selected');
+          }
+        }
+      }
+
+      function animateToVirtualIndex(targetVirtualIdx, playFinishChime = true) {
+        cancelAnimationFrame(animFrameId);
+        const targetOffset = -targetVirtualIdx * ITEM_HEIGHT;
+        function step() {
+          const diff = targetOffset - currentOffset;
+          if (Math.abs(diff) < 0.4) {
+            renderWheel(targetOffset, true);
+            if (playFinishChime) triggerDialSelectChime();
+            return;
+          }
+          renderWheel(currentOffset + diff * 0.24, false);
+          animFrameId = requestAnimationFrame(step);
+        }
+        animFrameId = requestAnimationFrame(step);
+      }
+
+      function snapToNearest() {
+        const nearestVirtualIdx = Math.round(-currentOffset / ITEM_HEIGHT);
+        animateToVirtualIndex(nearestVirtualIdx, true);
+      }
+
+      function startInertia(initialVel) {
+        cancelAnimationFrame(animFrameId);
+        let vel = initialVel;
+
+        function inertiaStep() {
+          vel *= 0.92;
+          const nextOffset = currentOffset + vel;
+          renderWheel(nextOffset, false);
+
+          if (Math.abs(vel) < 0.7) {
+            snapToNearest();
+            return;
+          }
+          animFrameId = requestAnimationFrame(inertiaStep);
+        }
+        animFrameId = requestAnimationFrame(inertiaStep);
+      }
+
+      viewport.addEventListener('touchstart', (e) => {
+        if (e.touches.length !== 1) return;
+        cancelAnimationFrame(animFrameId);
+        isDragging = true;
+        startY = e.touches[0].clientY;
+        startOffset = currentOffset;
+        lastTouchY = startY;
+        lastTouchTime = performance.now();
+        velocity = 0;
+      }, { passive: true });
+
+      viewport.addEventListener('touchmove', (e) => {
+        if (!isDragging || e.touches.length !== 1) return;
+        const y = e.touches[0].clientY;
+        const now = performance.now();
+        const dt = now - lastTouchTime;
+        if (dt > 0) {
+          velocity = ((y - lastTouchY) / dt) * 16;
+        }
+        lastTouchY = y;
+        lastTouchTime = now;
+
+        const deltaY = y - startY;
+        renderWheel(startOffset + deltaY, false);
+      }, { passive: true });
+
+      viewport.addEventListener('touchend', (e) => {
+        if (!isDragging) return;
+        isDragging = false;
+        const endY = (e.changedTouches && e.changedTouches[0]) ? e.changedTouches[0].clientY : lastTouchY;
+        if (Math.abs(endY - startY) < 6) {
+          const targetEl = document.elementFromPoint(
+            viewport.getBoundingClientRect().left + viewport.clientWidth / 2,
+            endY
+          );
+          if (targetEl && targetEl.dataset && targetEl.dataset.virtualIndex !== undefined) {
+            const tappedVirtualIdx = parseInt(targetEl.dataset.virtualIndex, 10);
+            animateToVirtualIndex(tappedVirtualIdx, true);
+            return;
+          }
+        }
+        if (Math.abs(velocity) > 1.8) {
+          startInertia(velocity);
+        } else {
+          snapToNearest();
+        }
+      });
+
+      viewport.addEventListener('mousedown', (e) => {
+        cancelAnimationFrame(animFrameId);
+        isDragging = true;
+        startY = e.clientY;
+        startOffset = currentOffset;
+        lastTouchY = startY;
+        lastTouchTime = performance.now();
+        velocity = 0;
+      });
+
+      window.addEventListener('mousemove', (e) => {
+        if (!isDragging) return;
+        const now = performance.now();
+        const dt = now - lastTouchTime;
+        if (dt > 0) velocity = ((e.clientY - lastTouchY) / dt) * 16;
+        lastTouchY = e.clientY;
+        lastTouchTime = now;
+        renderWheel(startOffset + (e.clientY - startY), false);
+      });
+
+      window.addEventListener('mouseup', (e) => {
+        if (!isDragging) return;
+        isDragging = false;
+        if (Math.abs(e.clientY - startY) < 5 && e.target.dataset && e.target.dataset.virtualIndex !== undefined) {
+          const tappedVirtualIdx = parseInt(e.target.dataset.virtualIndex, 10);
+          animateToVirtualIndex(tappedVirtualIdx, true);
+          return;
+        }
+        if (Math.abs(velocity) > 1.8) {
+          startInertia(velocity);
+        } else {
+          snapToNearest();
+        }
+      });
+
+      let wheelSnapTimer = null;
+      viewport.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        cancelAnimationFrame(animFrameId);
+        renderWheel(currentOffset - e.deltaY * 0.45, false);
+        clearTimeout(wheelSnapTimer);
+        wheelSnapTimer = setTimeout(() => snapToNearest(), 110);
+      }, { passive: false });
+
+      return {
+        setValue(valStr, animate = false) {
+          const targetMod = ((parseInt(valStr, 10) || 0) % maxCount + maxCount) % maxCount;
+          const currentVirtualIdx = Math.round(-currentOffset / ITEM_HEIGHT);
+          const currentMod = ((currentVirtualIdx % maxCount) + maxCount) % maxCount;
+
+          let diff = targetMod - currentMod;
+          if (diff > maxCount / 2) diff -= maxCount;
+          if (diff < -maxCount / 2) diff += maxCount;
+
+          if (animate) {
+            animateToVirtualIndex(currentVirtualIdx + diff, true);
+          } else {
+            cancelAnimationFrame(animFrameId);
+            const resetVirtualIdx = BASE_CYCLE_OFFSET + targetMod;
+            currentValue = targetMod;
+            hiddenInput.value = pad2(targetMod);
+            renderWheel(-resetVirtualIdx * ITEM_HEIGHT, true);
+          }
+          if (onValueChange) onValueChange(pad2(targetMod));
+        }
+      };
     }
 
+    function initTimeSelectOptions() {
+      hourWheelController = createDrumWheel({
+        viewportId: 'wheel-hour-viewport',
+        reelId: 'wheel-hour-reel',
+        hiddenInputId: 'select-hour',
+        maxCount: 24,
+        onValueChange: () => updateModalDiffPreview()
+      });
+
+      minuteWheelController = createDrumWheel({
+        viewportId: 'wheel-minute-viewport',
+        reelId: 'wheel-minute-reel',
+        hiddenInputId: 'select-minute',
+        maxCount: 60,
+        onValueChange: () => updateModalDiffPreview()
+      });
+    }
+
+    function updateModalDiffPreview() {
+      if (!selectedStoreForModal) return;
+      const h = document.getElementById('select-hour').value;
+      const m = document.getElementById('select-minute').value;
+      const arrivalStr = `${h}:${m}`;
+      const diff = calculateTimeDiffMinutes(selectedStoreForModal.scheduled, arrivalStr);
+      const previewEl = document.getElementById('modal-diff-preview');
+
+      if (!selectedStoreForModal.scheduled) {
+        previewEl.className = 'py-3 px-4 rounded-2xl bg-zinc-100/80 text-zinc-700 text-center font-extrabold text-xs tabular-nums transition-colors';
+        previewEl.textContent = `選択時刻：${arrivalStr}`;
+        return;
+      }
+
+      if (diff >= 31) {
+        previewEl.className = 'py-3 px-4 rounded-2xl bg-rose-100/80 text-rose-900 text-center font-extrabold text-xs tabular-nums transition-colors';
+        previewEl.textContent = `⚠️ 延着警告（31分以上）：+${diff}分 遅れ`;
+      } else if (diff > 0) {
+        previewEl.className = 'py-3 px-4 rounded-2xl bg-amber-100/80 text-amber-900 text-center font-extrabold text-xs tabular-nums transition-colors';
+        previewEl.textContent = `定時との差：+${diff}分 遅れ`;
+      } else if (diff < 0) {
+        previewEl.className = 'py-3 px-4 rounded-2xl bg-emerald-100/80 text-emerald-900 text-center font-extrabold text-xs tabular-nums transition-colors';
+        previewEl.textContent = `定時との差：${diff}分 早着（定時内）`;
+      } else {
+        previewEl.className = 'py-3 px-4 rounded-2xl bg-emerald-100/80 text-emerald-900 text-center font-extrabold text-xs tabular-nums transition-colors';
+        previewEl.textContent = '定時との差：±0分（定時ぴったり）';
+      }
+    }
+
+    function setConnectionBadge(state, text) {
+      const pill = document.getElementById('gas-status-pill');
+      const dot = document.getElementById('gas-status-dot');
+      const label = document.getElementById('gas-status-text');
+      label.textContent = text;
+
+      if (state === 'ok') {
+        pill.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100/80 text-emerald-800 shrink-0 whitespace-nowrap';
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-500';
+      } else if (state === 'loading') {
+        pill.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-blue-100/80 text-blue-800 shrink-0 whitespace-nowrap';
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-blue-500 animate-ping';
+      } else if (state === 'error') {
+        pill.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-100/80 text-rose-800 shrink-0 whitespace-nowrap';
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-rose-500';
+      } else {
+        pill.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/70 text-slate-600 shrink-0 whitespace-nowrap';
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-amber-500';
+      }
+    }
+
+    // ★いずれかのモーダルが開いているか判定（裏側同期時に画面リセットを防ぐため）
+    function isAnyBlockingModalOpen() {
+      const modalIds = ['arrival-modal', 'gas-modal', 'history-modal', 'admin-car-modal'];
+      return modalIds.some((id) => {
+        const el = document.getElementById(id);
+        return el && !el.classList.contains('hidden');
+      });
+    }
+
+    function updateHeaderAndTabs() {
+      isSingleCourseCar = (excelCarIndex === 14);
+      document.getElementById('fixed-car-num').textContent = pad2(excelCarIndex);
+      document.getElementById('fixed-car-label').textContent = `${excelCarIndex}号車`;
+      document.getElementById('delivery-date-label').textContent = getFormattedDeliveryDateWithDay();
+
+      const nextDayBtn = document.getElementById('next-day-btn');
+      if (nextDayBtn) {
+        const blockNext = isAtOrAfterCurrentDeliveryDate();
+        nextDayBtn.disabled = blockNext;
+        nextDayBtn.className = blockNext
+          ? 'w-7 h-7 rounded-xl bg-slate-100/60 text-slate-300 font-black text-xs cursor-not-allowed flex items-center justify-center'
+          : 'w-7 h-7 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 flex items-center justify-center text-slate-700 font-black text-xs transition';
+      }
+
+      document.getElementById('tab-course-1-code').textContent = `${course1Code}コース`;
+      document.getElementById('tab-course-2-code').textContent = `${course2Code}コース`;
+
+      const summaryEl = document.getElementById('fixed-course-summary');
+      const tabsGrid = document.getElementById('course-tabs-grid');
+      const tab1 = document.getElementById('tab-course-1');
+      const tab2 = document.getElementById('tab-course-2');
+
+      if (isSingleCourseCar) {
+        activeCourseType = '1';
+        summaryEl.textContent = `${course1Code}コース（1便専用）`;
+        tabsGrid.className = 'mt-3.5 bg-slate-200/70 p-1 rounded-2xl grid grid-cols-1';
+        tab2.classList.add('hidden');
+        tab1.className = 'py-2 px-3 rounded-xl text-xs font-extrabold transition-all flex items-center justify-center gap-1.5 bg-white text-slate-900 shadow-xs';
+      } else {
+        summaryEl.textContent = `${course1Code} / ${course2Code}コース`;
+        tabsGrid.className = 'mt-3.5 bg-slate-200/70 p-1 rounded-2xl grid grid-cols-2 gap-1';
+        tab2.classList.remove('hidden');
+        if (activeCourseType === '1') {
+          tab1.className = 'py-2 px-3 rounded-xl text-xs font-extrabold transition-all flex items-center justify-center gap-1.5 bg-white text-slate-900 shadow-xs';
+          tab2.className = 'py-2 px-3 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 text-slate-500 hover:text-slate-800';
+        } else {
+          tab1.className = 'py-2 px-3 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 text-slate-500 hover:text-slate-800';
+          tab2.className = 'py-2 px-3 rounded-xl text-xs font-extrabold transition-all flex items-center justify-center gap-1.5 bg-white text-slate-900 shadow-xs';
+        }
+      }
+
+      const activeCode = activeCourseType === '1' ? course1Code : course2Code;
+      const pastLocked = isPastDeliveryDate();
+      const routeSubHeader = document.getElementById('route-sub-header');
+      if (routeSubHeader) {
+        if (pastLocked) {
+          routeSubHeader.classList.add('hidden');
+        } else {
+          routeSubHeader.classList.remove('hidden');
+          document.getElementById('active-course-title').textContent = `ROUTE • ${activeCourseType}便（${activeCode}コース）`;
+        }
+      }
+    }
+
+    function renderStoreList() {
+      updateHeaderAndTabs();
+
+      const stores = activeCourseType === '1' ? course1Stores : course2Stores;
+      const container = document.getElementById('store-list-container');
+      container.innerHTML = '';
+
+      const logsForCourse = arrivalLogs.filter((l) => l.courseType === activeCourseType);
+      const doneCount = logsForCourse.length;
+      const totalCount = stores.length;
+
+      document.getElementById('progress-done').textContent = String(doneCount);
+      document.getElementById('progress-total').textContent = String(totalCount);
+      const pct = totalCount > 0 ? Math.round((doneCount / totalCount) * 100) : 0;
+      document.getElementById('progress-bar-fill').style.width = `${pct}%`;
+      document.getElementById('history-count').textContent = String(arrivalLogs.length);
+
+      const pastLocked = isPastDeliveryDate();
+      if (pastLocked) {
+        const lockBanner = document.createElement('div');
+        lockBanner.className = 'mb-3 rounded-2xl bg-amber-50 border border-amber-200 px-4 py-3 text-xs font-extrabold text-amber-900 flex items-center gap-2';
+        lockBanner.innerHTML = '<span>🔒 過去日のため閲覧専用です（入力・変更はできません）</span>';
+        container.appendChild(lockBanner);
+      }
+
+      if (stores.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'bg-white rounded-3xl p-8 text-center border border-slate-100 text-xs font-bold text-slate-400';
+        empty.textContent = isFetchingSheetData ? 'スケジュールを読み込み中です...' : 'この便の店舗データはありません（右上の↻で再読込）';
+        container.appendChild(empty);
+        return;
+      }
+
+      let firstUnrecordedOrder = null;
+      for (let i = 0; i < stores.length; i++) {
+        const matched = logsForCourse.find((l) => Number(l.order) === Number(stores[i].order));
+        if (!matched) {
+          firstUnrecordedOrder = Number(stores[i].order);
+          break;
+        }
+      }
+
+      stores.forEach((store, idx) => {
+        const isLastStore = (idx === stores.length - 1);
+        const storeWithFlag = { ...store, isLastStore };
+        const existingLog = logsForCourse.find((l) => Number(l.order) === Number(store.order));
+        const isNext = (!pastLocked && !existingLog && Number(store.order) === firstUnrecordedOrder);
+
+        const card = document.createElement('div');
+        if (existingLog) {
+          card.className = 'bg-slate-50/65 rounded-3xl p-4 border border-slate-200/75 flex items-center justify-between gap-3 active:scale-[0.99] transition cursor-pointer';
+        } else if (isNext) {
+          card.className = 'bg-white rounded-3xl p-4 border-2 border-blue-500 shadow-[0_8px_24px_rgba(37,99,235,0.12)] flex items-center justify-between gap-3 active:scale-[0.99] transition cursor-pointer';
+        } else {
+          card.className = 'bg-white/90 rounded-3xl p-4 border border-slate-200/70 flex items-center justify-between gap-3 active:scale-[0.99] transition cursor-pointer';
+        }
+
+        const circleIcon = document.createElement('div');
+        if (existingLog) {
+          circleIcon.className = 'w-9 h-9 rounded-full bg-emerald-50/60 border-2 border-emerald-500 text-emerald-600 flex items-center justify-center shrink-0';
+          circleIcon.innerHTML = '<svg class="w-4 h-4 text-emerald-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
+        } else if (isNext) {
+          circleIcon.className = 'w-9 h-9 rounded-full bg-blue-50/70 border-2 border-blue-600 text-blue-600 font-black text-sm tabular-nums flex items-center justify-center shrink-0';
+          circleIcon.textContent = String(store.order);
+        } else {
+          circleIcon.className = 'w-9 h-9 rounded-full bg-slate-50 border-2 border-slate-200 text-slate-400 font-black text-sm tabular-nums flex items-center justify-center shrink-0';
+          circleIcon.textContent = String(store.order);
+        }
+
+        const left = document.createElement('div');
+        left.className = 'min-w-0 flex-1';
+
+        const topRow = document.createElement('div');
+        topRow.className = 'flex items-center gap-1.5 mb-0.5';
+
+        const numBadge = document.createElement('span');
+        numBadge.className = existingLog
+          ? 'text-[10px] font-black px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/80 tabular-nums'
+          : isNext
+          ? 'text-[10px] font-black px-2 py-0.5 rounded-full bg-blue-600 text-white tabular-nums'
+          : 'text-[10px] font-black px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 tabular-nums';
+        numBadge.textContent = isNext ? `NEXT • ${store.order}店舗目` : `${store.order}店舗目`;
+        topRow.appendChild(numBadge);
+
+        if (isLastStore) {
+          const lastBadge = document.createElement('span');
+          lastBadge.className = 'text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/80';
+          lastBadge.textContent = '最終';
+          topRow.appendChild(lastBadge);
+        }
+
+        const nameEl = document.createElement('div');
+        nameEl.className = existingLog
+          ? 'text-base font-black text-slate-800 truncate'
+          : 'text-base font-black text-slate-900 truncate';
+        nameEl.textContent = store.name;
+
+        const subRow = document.createElement('div');
+        subRow.className = 'flex items-center gap-2.5 text-xs font-bold text-slate-400 mt-0.5 tabular-nums';
+        subRow.innerHTML = `<span>定時 ${store.scheduled || '--:--'}</span>` +
+          (store.avgArrival ? `<span class="text-blue-500/90">平均 ${store.avgArrival}</span>` : '');
+
+        left.appendChild(topRow);
+        left.appendChild(nameEl);
+        left.appendChild(subRow);
+
+        const right = document.createElement('div');
+        right.className = 'shrink-0 text-right';
+
+        if (existingLog) {
+          if (existingLog.isHoliday) {
+            right.innerHTML = `
+              <span class="inline-block px-3 py-1.5 rounded-2xl bg-amber-100 text-amber-900 text-xs font-black">休業</span>
+            `;
+          } else if (existingLog.isExtraRun) {
+            right.innerHTML = `
+              <span class="inline-block px-3 py-1.5 rounded-2xl bg-violet-100 text-violet-900 text-xs font-black">臨時便</span>
+            `;
+          } else {
+            const diff = Number(existingLog.diffMinutes || 0);
+            let badgeClass = 'bg-emerald-100/90 text-emerald-800';
+            if (diff >= 31) badgeClass = 'bg-rose-100 text-rose-800';
+            else if (diff > 0) badgeClass = 'bg-amber-100 text-amber-900';
+
+            right.innerHTML = `
+              <div class="text-base font-black text-slate-900 tabular-nums leading-tight">${existingLog.arrival}</div>
+              <span class="inline-block mt-0.5 px-2 py-0.5 rounded-full text-[10px] font-black tabular-nums ${badgeClass}">
+                ${formatDiffDisplay(diff)}
+              </span>
+            `;
+          }
+        } else if (pastLocked) {
+          right.innerHTML = `
+            <span class="inline-block px-3 py-1.5 rounded-2xl bg-slate-100 text-slate-400 text-xs font-extrabold">未入力</span>
+          `;
+        } else if (isNext) {
+          right.innerHTML = `
+            <span class="inline-block px-3.5 py-2 rounded-2xl bg-blue-600 text-white text-xs font-black shadow-xs">到着記録</span>
+          `;
+        } else {
+          right.innerHTML = `
+            <span class="inline-block px-3 py-1.5 rounded-2xl bg-slate-100 text-slate-600 text-xs font-extrabold">入力</span>
+          `;
+        }
+
+        card.appendChild(circleIcon);
+        card.appendChild(left);
+        card.appendChild(right);
+
+        card.addEventListener('click', () => {
+          if (isPastDeliveryDate()) {
+            showToast('🔒 過去日のため入力・変更はできません');
+            return;
+          }
+          if (!existingLog && firstUnrecordedOrder !== null && Number(store.order) > firstUnrecordedOrder) {
+            const pendingStore = stores.find((s) => Number(s.order) === firstUnrecordedOrder);
+            const pendingName = pendingStore ? pendingStore.name : `${firstUnrecordedOrder}店舗目`;
+            showToast(`⚠️ 先に「${pendingName}」の到着記録を入力してください`);
+            return;
+          }
+          openArrivalModal(storeWithFlag, existingLog);
+        });
+
+        container.appendChild(card);
+      });
+    }
+
+    function openArrivalModal(store, existingLog) {
+      selectedStoreForModal = store;
+      const activeCode = activeCourseType === '1' ? course1Code : course2Code;
+      document.getElementById('modal-store-badge').textContent = `${activeCourseType}便（${activeCode}）• ${store.order}店舗目`;
+      document.getElementById('modal-store-name').textContent = store.name;
+      document.getElementById('modal-scheduled-time').textContent = store.scheduled || '--:--';
+
+      const lastBadge = document.getElementById('modal-last-badge');
+      if (store.isLastStore) {
+        lastBadge.classList.remove('hidden');
+      } else {
+        lastBadge.classList.add('hidden');
+      }
+
+      const avgWrap = document.getElementById('modal-avg-time-wrap');
+      const avgText = document.getElementById('modal-avg-time');
+      if (store.avgArrival) {
+        avgWrap.classList.remove('hidden');
+        avgText.textContent = store.avgArrival;
+      } else {
+        avgWrap.classList.add('hidden');
+      }
+
+      let initialTimeStr = '';
+      if (existingLog && existingLog.arrival && existingLog.arrival.includes(':')) {
+        initialTimeStr = existingLog.arrival;
+      } else if (store.avgArrival && store.avgArrival.includes(':')) {
+        initialTimeStr = store.avgArrival;
+      } else if (store.scheduled && store.scheduled.includes(':')) {
+        initialTimeStr = store.scheduled;
+      } else {
+        const now = new Date();
+        initialTimeStr = `${pad2(now.getHours())}:${pad2(now.getMinutes())}`;
+      }
+
+      const [initH, initM] = initialTimeStr.split(':');
+      document.getElementById('select-hour').value = pad2(initH);
+      document.getElementById('select-minute').value = pad2(initM);
+      if (hourWheelController) hourWheelController.setValue(initH, false);
+      if (minuteWheelController) minuteWheelController.setValue(initM, false);
+      updateModalDiffPreview();
+
+      const modal = document.getElementById('arrival-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeArrivalModal() {
+      const modal = document.getElementById('arrival-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      selectedStoreForModal = null;
+    }
+
+    function renderHistoryList() {
+      const container = document.getElementById('history-list-container');
+      container.innerHTML = '';
+
+      if (!arrivalLogs || arrivalLogs.length === 0) {
+        container.innerHTML = '<div class="text-center text-xs font-bold text-zinc-400 py-8">本日の送信履歴はまだありません</div>';
+        return;
+      }
+
+      arrivalLogs.forEach((log) => {
+        const row = document.createElement('div');
+        row.className = 'bg-white border border-zinc-200/80 rounded-2xl p-3 flex items-center justify-between gap-2';
+        const cCode = log.courseType === '1' ? course1Code : course2Code;
+        const statusStr = log.isHoliday
+          ? '<span class="text-amber-700 font-black">休業</span>'
+          : log.isExtraRun
+          ? '<span class="text-violet-700 font-black">臨時便</span>'
+          : `<span class="font-black text-zinc-900 tabular-nums">${log.arrival}</span> <span class="text-[11px] font-bold text-zinc-500">(${formatDiffDisplay(Number(log.diffMinutes || 0))})</span>`;
+
+        row.innerHTML = `
+          <div class="min-w-0">
+            <div class="text-[10px] font-extrabold text-zinc-400">${log.courseType}便（${cCode}）• ${log.order}店舗目</div>
+            <div class="text-sm font-black text-zinc-900 truncate">${log.storeName}</div>
+          </div>
+          <div class="text-right shrink-0 text-xs">${statusStr}</div>
+        `;
+        container.appendChild(row);
+      });
+    }
+
+    async function handleRecordSubmission(mode) {
+      if (!selectedStoreForModal) return;
+      if (isPastDeliveryDate()) {
+        showToast('🔒 過去日のため入力・変更はできません');
+        return;
+      }
+
+      triggerSendWhooshTone();
+
+      const store = selectedStoreForModal;
+      const isHoliday = (mode === 'holiday');
+      const isExtraRun = (mode === 'extra');
+      const h = document.getElementById('select-hour').value;
+      const m = document.getElementById('select-minute').value;
+      const arrivalStr = isHoliday ? '休業' : isExtraRun ? '臨時便' : `${h}:${m}`;
+      const diffMin = (isHoliday || isExtraRun) ? 0 : calculateTimeDiffMinutes(store.scheduled, arrivalStr);
+      const now = new Date();
+      const drSentTime = `${pad2(now.getHours())}:${pad2(now.getMinutes())}`;
+
+      const logEntry = {
+        deliveryDate: getFormattedDeliveryDateKey(),
+        excelCarIndex: excelCarIndex,
+        courseType: activeCourseType,
+        storeOrder: store.order,
+        order: store.order,
+        storeName: store.name,
+        scheduled: store.scheduled,
+        arrivalTime: arrivalStr,
+        arrival: arrivalStr,
+        diffMinutes: diffMin,
+        diffDisplay: isHoliday ? '休業' : isExtraRun ? '臨時便' : formatDiffDisplay(diffMin),
+        isDelayed: (!isHoliday && !isExtraRun && diffMin >= 31),
+        isHoliday: isHoliday,
+        isExtraRun: isExtraRun,
+        isLastStore: Boolean(store.isLastStore),
+        drSentTime: store.isLastStore ? drSentTime : ''
+      };
+
+      arrivalLogs = arrivalLogs.filter(
+        (l) => !(l.courseType === activeCourseType && Number(l.order) === Number(store.order))
+      );
+      arrivalLogs.push(logEntry);
+
+      closeArrivalModal();
+
+      const switchedToCourse2 = (activeCourseType === '1' && Boolean(store.isLastStore) && !isSingleCourseCar && course2Stores.length > 0);
+      if (switchedToCourse2) {
+        activeCourseType = '2';
+      }
+
+      saveScheduleCacheToLocal();
+      renderStoreList();
+
+      // ★送信ボタンを押した瞬間（await fetchより前）に保護登録し、進行中の古いGET結果を無効化
+      window.__lastArrivalSubmitAt = Date.now();
+      window.__recentSubmittedLogs = window.__recentSubmittedLogs || [];
+      window.__recentSubmittedLogs = window.__recentSubmittedLogs.filter(
+        (r) => !(r.courseType === logEntry.courseType && Number(r.order) === Number(logEntry.order))
+      );
+      window.__recentSubmittedLogs.push({ ...logEntry, _submittedAt: Date.now() });
+
+      if (switchedToCourse2) {
+        showToast(`🚚 1便完了！2便（${course2Code}コース）へ切り替えました`);
+      } else if (isHoliday) {
+        showToast(`${store.name} を「休業」として送信しました`);
+      } else if (isExtraRun) {
+        showToast(`${store.name} を「臨時便」として送信しました`);
+      } else {
+        showToast(`${store.name}（${arrivalStr}）を送信しました`);
+      }
+
+      if (gasWebAppUrl) {
+        try {
+          await fetch(gasWebAppUrl, {
+            method: 'POST',
+            mode: 'no-cors',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({
+              action: 'recordArrival',
+              ...logEntry
+            })
+          });
+          setTimeout(() => {
+            fetchSheetData(true);
+          }, 3000);
+        } catch (err) {
+          console.error('GAS送信エラー:', err);
+        }
+      }
+    }
+
+    // ④ ローカルキャッシュ保存＆即座復元（体感読込み速度を0.01秒に高速化）
     function getScheduleCacheKey() {
-      return `store_arrival_cache_${excelCarIndex}_${getFormattedDeliveryDateKey()}`;
+      return `store_schedule_cache_${excelCarIndex}_${getFormattedDeliveryDateKey()}`;
     }
 
     function saveScheduleCacheToLocal() {
@@ -1064,420 +1658,6 @@
           arrivalLogs
         }));
       } catch (e) {}
-    }
-
-    function isAnyBlockingModalOpen() {
-      const ids = ['arrival-modal', 'gas-modal', 'history-modal', 'admin-car-modal'];
-      return ids.some((id) => {
-        const el = document.getElementById(id);
-        return el && !el.classList.contains('hidden');
-      });
-    }
-
-    function setConnectionBadge(state, text) {
-      const pill = document.getElementById('gas-status-pill');
-      const dot = document.getElementById('gas-status-dot');
-      const label = document.getElementById('gas-status-text');
-      if (!pill || !dot || !label) return;
-      label.textContent = text;
-      if (state === 'ok') {
-        pill.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 shrink-0 whitespace-nowrap';
-        dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-500';
-      } else if (state === 'loading') {
-        pill.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100/80 text-blue-800 shrink-0 whitespace-nowrap';
-        dot.className = 'w-1.5 h-1.5 rounded-full bg-blue-500 animate-ping';
-      } else if (state === 'error') {
-        pill.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800 shrink-0 whitespace-nowrap';
-        dot.className = 'w-1.5 h-1.5 rounded-full bg-rose-500';
-      } else {
-        pill.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/70 text-slate-600 shrink-0 whitespace-nowrap';
-        dot.className = 'w-1.5 h-1.5 rounded-full bg-amber-500';
-      }
-    }
-
-    function createWheelPicker(viewportId, reelId, values, hiddenInputId, onChange) {
-      const viewport = document.getElementById(viewportId);
-      const reel = document.getElementById(reelId);
-      const hiddenInput = document.getElementById(hiddenInputId);
-      if (!viewport || !reel || !hiddenInput) return null;
-
-      const itemHeight = 44;
-      const centerOffset = (168 - itemHeight) / 2;
-      reel.innerHTML = '';
-      const itemEls = values.map((val) => {
-        const div = document.createElement('div');
-        div.className = 'wheel-item tabular-nums';
-        div.textContent = val;
-        reel.appendChild(div);
-        return div;
-      });
-
-      let currentIndex = 0;
-      let currentY = centerOffset;
-      let isDragging = false;
-      let startY = 0;
-      let startTranslateY = 0;
-      let lastTickIndex = -1;
-
-      function applyTransform(idx, animate) {
-        const clamped = Math.max(0, Math.min(values.length - 1, idx));
-        currentIndex = clamped;
-        currentY = centerOffset - clamped * itemHeight;
-        reel.style.transition = animate ? 'transform 0.22s cubic-bezier(0.22, 1, 0.36, 1)' : 'none';
-        reel.style.transform = `translateY(${currentY}px)`;
-        itemEls.forEach((el, i) => {
-          el.classList.toggle('is-selected', i === clamped);
-        });
-        hiddenInput.value = values[clamped];
-        if (onChange) onChange(values[clamped]);
-      }
-
-      viewport.addEventListener('pointerdown', (e) => {
-        isDragging = true;
-        startY = e.clientY;
-        startTranslateY = currentY;
-        reel.style.transition = 'none';
-        viewport.setPointerCapture(e.pointerId);
-      });
-
-      viewport.addEventListener('pointermove', (e) => {
-        if (!isDragging) return;
-        const dy = e.clientY - startY;
-        const nextY = startTranslateY + dy;
-        const minY = centerOffset - (values.length - 1) * itemHeight;
-        const maxY = centerOffset;
-        currentY = Math.max(minY - 24, Math.min(maxY + 24, nextY));
-        reel.style.transform = `translateY(${currentY}px)`;
-
-        const hoveredIdx = Math.max(0, Math.min(values.length - 1, Math.round((centerOffset - currentY) / itemHeight)));
-        if (hoveredIdx !== lastTickIndex) {
-          lastTickIndex = hoveredIdx;
-          triggerDialWheelTick();
-          itemEls.forEach((el, i) => el.classList.toggle('is-selected', i === hoveredIdx));
-        }
-      });
-
-      const endDrag = () => {
-        if (!isDragging) return;
-        isDragging = false;
-        const snappedIdx = Math.round((centerOffset - currentY) / itemHeight);
-        applyTransform(snappedIdx, true);
-      };
-
-      viewport.addEventListener('pointerup', endDrag);
-      viewport.addEventListener('pointercancel', endDrag);
-
-      applyTransform(0, false);
-
-      return {
-        setValue(valStr, animate = false) {
-          const found = values.indexOf(String(valStr).padStart(2, '0'));
-          applyTransform(found >= 0 ? found : 0, animate);
-        }
-      };
-    }
-
-    function initTimeSelectOptions() {
-      const hours = Array.from({ length: 24 }, (_, i) => pad2(i));
-      const minutes = Array.from({ length: 60 }, (_, i) => pad2(i));
-      hourWheelController = createWheelPicker('wheel-hour-viewport', 'wheel-hour-reel', hours, 'select-hour', updateModalDiffPreview);
-      minuteWheelController = createWheelPicker('wheel-minute-viewport', 'wheel-minute-reel', minutes, 'select-minute', updateModalDiffPreview);
-    }
-
-    function updateModalDiffPreview() {
-      const previewEl = document.getElementById('modal-diff-preview');
-      if (!previewEl || !selectedStoreForModal) return;
-      const hVal = document.getElementById('select-hour').value;
-      const mVal = document.getElementById('select-minute').value;
-      const selectedTime = `${hVal}:${mVal}`;
-      const schedTime = selectedStoreForModal.scheduled || '';
-      if (!schedTime || !schedTime.includes(':')) {
-        previewEl.textContent = `選択時刻：${selectedTime}`;
-        previewEl.className = 'py-3 px-4 rounded-2xl bg-slate-100 text-slate-800 text-center font-extrabold text-xs tabular-nums transition-colors';
-        return;
-      }
-      const diff = calculateTimeDiffMinutes(schedTime, selectedTime);
-      previewEl.textContent = `定時との差：${formatDiffDisplay(diff)}`;
-      if (diff >= 31) {
-        previewEl.className = 'py-3 px-4 rounded-2xl bg-rose-100 text-rose-900 text-center font-extrabold text-xs tabular-nums transition-colors';
-      } else if (diff > 0) {
-        previewEl.className = 'py-3 px-4 rounded-2xl bg-amber-100 text-amber-900 text-center font-extrabold text-xs tabular-nums transition-colors';
-      } else {
-        previewEl.className = 'py-3 px-4 rounded-2xl bg-emerald-100/75 text-emerald-900 text-center font-extrabold text-xs tabular-nums transition-colors';
-      }
-    }
-
-    function openArrivalModal(storeItem, isLastStore) {
-      if (isPastDeliveryDate() && !isAdminMode) {
-        showToast('過去日のデータは閲覧専用です');
-        return;
-      }
-      selectedStoreForModal = { ...storeItem, isLastStore };
-      document.getElementById('modal-store-badge').textContent = `${activeCourseType}便 • ${storeItem.order}店舗目`;
-      const lastBadge = document.getElementById('modal-last-badge');
-      if (isLastStore) lastBadge.classList.remove('hidden');
-      else lastBadge.classList.add('hidden');
-
-      document.getElementById('modal-store-name').textContent = storeItem.name;
-      document.getElementById('modal-scheduled-time').textContent = storeItem.scheduled || '--:--';
-
-      const avgWrap = document.getElementById('modal-avg-time-wrap');
-      const avgText = document.getElementById('modal-avg-time');
-      if (storeItem.avgArrival) {
-        avgText.textContent = storeItem.avgArrival;
-        avgWrap.classList.remove('hidden');
-      } else {
-        avgWrap.classList.add('hidden');
-      }
-
-      const existing = arrivalLogs.find(
-        (l) => l.courseType === activeCourseType && Number(l.order) === Number(storeItem.order)
-      );
-      let initTime = '';
-      if (existing && existing.arrival && existing.arrival.includes(':')) {
-        initTime = existing.arrival;
-      } else {
-        const now = new Date();
-        initTime = `${pad2(now.getHours())}:${pad2(now.getMinutes())}`;
-      }
-      const [hh, mm] = initTime.split(':');
-      document.getElementById('select-hour').value = hh;
-      document.getElementById('select-minute').value = mm;
-      if (hourWheelController) hourWheelController.setValue(hh, false);
-      if (minuteWheelController) minuteWheelController.setValue(mm, false);
-      updateModalDiffPreview();
-
-      const modal = document.getElementById('arrival-modal');
-      modal.classList.remove('hidden');
-      modal.classList.add('flex');
-    }
-
-    function closeArrivalModal() {
-      selectedStoreForModal = null;
-      const modal = document.getElementById('arrival-modal');
-      modal.classList.add('hidden');
-      modal.classList.remove('flex');
-    }
-
-    async function handleRecordSubmission(mode) {
-      if (!selectedStoreForModal) return;
-      triggerSendWhooshTone();
-
-      const storeItem = selectedStoreForModal;
-      const hVal = document.getElementById('select-hour').value;
-      const mVal = document.getElementById('select-minute').value;
-      const arrTime = `${hVal}:${mVal}`;
-      const isHoliday = (mode === 'holiday');
-      const isExtraRun = (mode === 'extra');
-      const diff = (isHoliday || isExtraRun) ? 0 : calculateTimeDiffMinutes(storeItem.scheduled, arrTime);
-      const now = new Date();
-      const sentNowStr = `${pad2(now.getHours())}:${pad2(now.getMinutes())}`;
-
-      const newEntry = {
-        courseType: activeCourseType,
-        order: storeItem.order,
-        storeName: storeItem.name,
-        scheduled: storeItem.scheduled || '',
-        arrival: isHoliday ? '休業' : isExtraRun ? '臨時便' : arrTime,
-        diffMinutes: diff,
-        diffDisplay: isHoliday ? '休業' : isExtraRun ? '臨時便' : formatDiffDisplay(diff),
-        isDelayed: (!isHoliday && !isExtraRun && diff >= 31),
-        isHoliday,
-        isExtraRun,
-        drSentTime: storeItem.isLastStore ? sentNowStr : '',
-        _submittedAt: Date.now()
-      };
-
-      window.__lastArrivalSubmitAt = Date.now();
-      window.__recentSubmittedLogs = (window.__recentSubmittedLogs || []).filter(
-        (r) => !(r.courseType === newEntry.courseType && Number(r.order) === Number(newEntry.order))
-      );
-      window.__recentSubmittedLogs.push(newEntry);
-
-      arrivalLogs = arrivalLogs.filter(
-        (l) => !(l.courseType === activeCourseType && Number(l.order) === Number(storeItem.order))
-      );
-      arrivalLogs.push(newEntry);
-      saveScheduleCacheToLocal();
-      closeArrivalModal();
-      renderStoreList();
-
-      showToast(
-        isHoliday
-          ? `${storeItem.name} を「休業」で記録しました`
-          : isExtraRun
-          ? `${storeItem.name} を「臨時便」で記録しました`
-          : `${storeItem.name}（${arrTime}）を送信しました`
-      );
-
-      if (gasWebAppUrl) {
-        try {
-          await fetch(gasWebAppUrl, {
-            method: 'POST',
-            mode: 'no-cors',
-            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            body: JSON.stringify({
-              excelCarIndex: excelCarIndex,
-              courseType: activeCourseType,
-              storeOrder: storeItem.order,
-              storeName: storeItem.name,
-              scheduledTime: storeItem.scheduled || '',
-              arrivalTime: newEntry.arrival,
-              diffMinutes: diff,
-              isHoliday: isHoliday,
-              isExtraRun: isExtraRun,
-              isLastStore: storeItem.isLastStore,
-              drSentTime: sentNowStr,
-              deliveryDate: getFormattedDeliveryDateKey()
-            })
-          });
-          setTimeout(() => fetchSheetData(true), 1200);
-        } catch (err) {}
-      }
-    }
-
-    function renderStoreList() {
-      isSingleCourseCar = (excelCarIndex === 14);
-      document.getElementById('fixed-car-num').textContent = String(excelCarIndex).padStart(2, '0');
-      document.getElementById('fixed-car-label').textContent = `${excelCarIndex}号車`;
-      document.getElementById('fixed-course-summary').textContent = isSingleCourseCar
-        ? `${course1Code}コース（1便のみ）`
-        : `${course1Code} / ${course2Code}コース`;
-
-      document.getElementById('tab-course-1-code').textContent = `${course1Code}コース`;
-      document.getElementById('tab-course-2-code').textContent = isSingleCourseCar ? 'なし' : `${course2Code}コース`;
-
-      const tab1 = document.getElementById('tab-course-1');
-      const tab2 = document.getElementById('tab-course-2');
-      if (activeCourseType === '1') {
-        tab1.className = 'py-2 px-3 rounded-xl text-xs font-extrabold transition-all flex items-center justify-center gap-1.5 bg-white text-slate-900 shadow-xs';
-        tab2.className = 'py-2 px-3 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 text-slate-500 hover:text-slate-800';
-      } else {
-        tab1.className = 'py-2 px-3 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 text-slate-500 hover:text-slate-800';
-        tab2.className = 'py-2 px-3 rounded-xl text-xs font-extrabold transition-all flex items-center justify-center gap-1.5 bg-white text-slate-900 shadow-xs';
-      }
-
-      document.getElementById('delivery-date-label').textContent = getFormattedDeliveryDateWithDay();
-
-      const stores = activeCourseType === '1' ? course1Stores : course2Stores;
-      const activeCode = activeCourseType === '1' ? course1Code : course2Code;
-      document.getElementById('active-course-title').textContent = `ROUTE • ${activeCourseType}便（${activeCode}コース）`;
-
-      const courseLogs = arrivalLogs.filter((l) => l.courseType === activeCourseType);
-      const doneCount = courseLogs.length;
-      const totalCount = stores.length;
-      document.getElementById('progress-done').textContent = String(doneCount);
-      document.getElementById('progress-total').textContent = String(totalCount);
-      const pct = totalCount > 0 ? Math.min(100, Math.round((doneCount / totalCount) * 100)) : 0;
-      document.getElementById('progress-bar-fill').style.width = `${pct}%`;
-
-      document.getElementById('history-count').textContent = String(arrivalLogs.length);
-
-      const container = document.getElementById('store-list-container');
-      container.innerHTML = '';
-
-      if (stores.length === 0) {
-        container.innerHTML = `<div class="bg-white rounded-3xl p-8 text-center border border-slate-100 shadow-2xs space-y-1.5">
-          <div class="text-sm font-black text-slate-700">${gasWebAppUrl ? '本日の配送データはありません' : 'GAS URL未設定'}</div>
-          <div class="text-[11px] font-semibold text-slate-400">${gasWebAppUrl ? '右上の更新ボタン（↻）または日付を確認してください' : '右上の歯車（⚙）からGAS URLを設定してください'}</div>
-        </div>`;
-        return;
-      }
-
-      let foundNext = false;
-      stores.forEach((st, idx) => {
-        const log = courseLogs.find((l) => Number(l.order) === Number(st.order));
-        const isLastStore = (idx === stores.length - 1);
-        const isNext = !log && !foundNext;
-        if (isNext) foundNext = true;
-
-        const card = document.createElement('div');
-        if (log) {
-          card.className = 'bg-slate-50/80 rounded-3xl p-4 border border-slate-200/75 flex items-center justify-between gap-3 active:scale-[0.99] transition cursor-pointer';
-        } else if (isNext) {
-          card.className = 'bg-white rounded-3xl p-4 border-2 border-blue-500 shadow-[0_8px_24px_rgba(37,99,235,0.12)] flex items-center justify-between gap-3 active:scale-[0.99] transition cursor-pointer';
-        } else {
-          card.className = 'bg-white/95 rounded-3xl p-4 border border-slate-200/70 flex items-center justify-between gap-3 active:scale-[0.99] transition cursor-pointer';
-        }
-
-        const circleHtml = log
-          ? `<div class="w-9 h-9 rounded-full bg-emerald-50 border-2 border-emerald-500 text-emerald-600 flex items-center justify-center shrink-0"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></div>`
-          : isNext
-          ? `<div class="w-9 h-9 rounded-full bg-blue-50 border-2 border-blue-600 text-blue-600 font-black text-sm flex items-center justify-center shrink-0">${st.order}</div>`
-          : `<div class="w-9 h-9 rounded-full bg-slate-50 border-2 border-slate-200 text-slate-400 font-black text-sm flex items-center justify-center shrink-0">${st.order}</div>`;
-
-        const orderBadgeHtml = isNext
-          ? `<span class="text-[10px] font-black px-2 py-0.5 rounded-full bg-blue-600 text-white">NEXT • ${st.order}店舗目</span>`
-          : log
-          ? `<span class="text-[10px] font-black px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">${st.order}店舗目</span>`
-          : `<span class="text-[10px] font-black px-2 py-0.5 rounded-full bg-slate-100 text-slate-500">${st.order}店舗目</span>`;
-
-        const avgSubHtml = st.avgArrival ? ` • 平均 ${st.avgArrival}` : '';
-
-        let rightHtml = '';
-        if (log) {
-          if (log.isHoliday) {
-            rightHtml = `<div class="text-right shrink-0"><span class="inline-block px-2.5 py-1 rounded-full text-xs font-black bg-amber-100 text-amber-800">休業</span></div>`;
-          } else if (log.isExtraRun && !String(log.arrival).includes(':')) {
-            rightHtml = `<div class="text-right shrink-0"><span class="inline-block px-2.5 py-1 rounded-full text-xs font-black bg-violet-100 text-violet-800">臨時便</span></div>`;
-          } else {
-            const diffBadgeClass = log.isDelayed
-              ? 'bg-rose-100 text-rose-800'
-              : log.diffMinutes > 0
-              ? 'bg-amber-100 text-amber-800'
-              : 'bg-emerald-100 text-emerald-800';
-            rightHtml = `<div class="text-right shrink-0">
-              <div class="text-base font-black text-slate-900 tabular-nums">${log.arrival}</div>
-              <span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-black ${diffBadgeClass}">${log.diffDisplay}</span>
-            </div>`;
-          }
-        } else {
-          rightHtml = isNext
-            ? `<span class="inline-block px-3.5 py-2 rounded-2xl bg-blue-600 text-white text-xs font-black shrink-0">到着記録</span>`
-            : `<span class="inline-block px-3 py-1.5 rounded-2xl bg-slate-100 text-slate-600 text-xs font-extrabold shrink-0">入力</span>`;
-        }
-
-        card.innerHTML = `
-          ${circleHtml}
-          <div class="flex-1 min-w-0">
-            <div class="flex items-center gap-1.5">
-              ${orderBadgeHtml}
-              ${isLastStore ? '<span class="text-[10px] font-extrabold text-slate-400">最終</span>' : ''}
-            </div>
-            <div class="text-base font-black text-slate-900 truncate mt-0.5">${st.name}</div>
-            <div class="text-xs font-bold text-slate-400 mt-0.5 tabular-nums">定時 ${st.scheduled || '--:--'}${avgSubHtml}</div>
-          </div>
-          ${rightHtml}
-        `;
-
-        card.addEventListener('click', () => openArrivalModal(st, isLastStore));
-        container.appendChild(card);
-      });
-    }
-
-    function renderHistoryList() {
-      const container = document.getElementById('history-list-container');
-      if (!container) return;
-      container.innerHTML = '';
-      if (arrivalLogs.length === 0) {
-        container.innerHTML = '<div class="text-center text-xs font-bold text-zinc-400 py-8">本日の送信履歴はまだありません</div>';
-        return;
-      }
-      arrivalLogs.forEach((l) => {
-        const row = document.createElement('div');
-        row.className = 'bg-white border border-zinc-200/80 rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2';
-        row.innerHTML = `
-          <div class="min-w-0">
-            <div class="text-[10px] font-extrabold text-zinc-400">${l.courseType}便 • ${l.order}店舗目</div>
-            <div class="text-sm font-black text-zinc-900 truncate">${l.storeName}</div>
-          </div>
-          <div class="text-right shrink-0 tabular-nums">
-            <div class="text-sm font-black text-blue-600">${l.arrival}</div>
-            <div class="text-[10px] font-bold text-zinc-500">${l.diffDisplay}</div>
-          </div>
-        `;
-        container.appendChild(row);
-      });
     }
 
     function restoreScheduleCacheFromLocal() {
@@ -1513,10 +1693,6 @@
         }
         isFetchingSheetData = false;
       }
-      if (!silent) {
-        currentFetchGeneration++;
-      }
-      const myGeneration = currentFetchGeneration;
       isFetchingSheetData = true;
       fetchingStartedAt = Date.now();
       const thisFetchStartedAt = fetchingStartedAt;
@@ -1524,12 +1700,7 @@
 
       // ④ 手動更新(!silent)の時だけ端末キャッシュから即時描画し、自動同期(silent)ではキャッシュ巻き戻しをしない
       const hasCached = !silent ? restoreScheduleCacheFromLocal() : false;
-      if (!silent && !hasCached) {
-        course1Stores = [];
-        course2Stores = [];
-        arrivalLogs = [];
-      }
-      if (!silent && !isAnyBlockingModalOpen()) {
+      if (hasCached && !isAnyBlockingModalOpen()) {
         renderStoreList();
       }
 
@@ -1580,9 +1751,6 @@
         }
 
         if (data && data.status === 'ok') {
-          if (myGeneration !== currentFetchGeneration) {
-            return;
-          }
           window.__lastGasRawDebug = data;
           // ★このGET通信開始後に新しく店着送信が行われていた場合、古いデータでの画面巻き戻しを防止
           const submittedDuringThisFetch = Boolean(window.__lastArrivalSubmitAt && thisFetchStartedAt < window.__lastArrivalSubmitAt);
@@ -1600,17 +1768,19 @@
 
           if (data.course1Code) course1Code = String(data.course1Code);
           if (data.course2Code) course2Code = String(data.course2Code);
-          window.__lastDebugInfo = data.debugInfo || '';
           if (Array.isArray(data.course1Stores)) course1Stores = normalizeStoreArray(data.course1Stores);
           if (Array.isArray(data.course2Stores)) course2Stores = normalizeStoreArray(data.course2Stores);
           if (Array.isArray(data.existingLogs) && !submittedDuringThisFetch) {
             let mergedLogs = normalizeLogsArray(data.existingLogs);
             const recentList = (window.__recentSubmittedLogs || []).filter((r) => Date.now() - r._submittedAt < 15000);
+            window.__recentSubmittedLogs = recentList;
             recentList.forEach((recentItem) => {
-              mergedLogs = mergedLogs.filter(
-                (m) => !(m.courseType === recentItem.courseType && Number(m.order) === Number(recentItem.order))
+              const existsOnSheet = mergedLogs.some(
+                (l) => l.courseType === recentItem.courseType && Number(l.order) === Number(recentItem.order)
               );
-              mergedLogs.push(recentItem);
+              if (!existsOnSheet) {
+                mergedLogs.push(recentItem);
+              }
             });
             arrivalLogs = mergedLogs;
           }
@@ -1900,7 +2070,7 @@
       document.addEventListener('click', (e) => {
         const btn = e.target.closest('button');
         if (!btn) return;
-        if (['submit-arrival-btn', 'submit-holiday-btn', 'submit-extra-btn', 'urgent-confirm-btn', 'urgent-open-chat-btn'].includes(btn.id)) return;
+        if (['submit-arrival-btn', 'submit-holiday-btn', 'submit-extra-btn'].includes(btn.id)) return;
         triggerWaterDropTap();
       }, true);
 
@@ -2165,7 +2335,7 @@
         const confirmedIds = JSON.parse(localStorage.getItem('store_confirmed_chat_ids') || '[]');
         const list = Array.isArray(chatMessagesList) ? chatMessagesList : [];
         let hasBrandNewOfficeMsg = false;
-        const unconfirmedItems = [];
+        let newestUnconfirmedOfficeMsg = null;
 
         const currentOfficeIds = new Set();
         let unread = list.filter((m) => {
@@ -2174,16 +2344,8 @@
           if (isMessageFromOffice(m)) {
             currentOfficeIds.add(msgKey);
             const unconf = isMessageUnconfirmed(m) && !confirmedIds.includes(msgKey);
-            if (unconf) {
-              unconfirmedItems.push({
-                id: m.id || '',
-                msgKey: msgKey,
-                time: m.time ? `${m.time} 送信` : '新着メッセージ',
-                text: m.text || '（画像メッセージが届いています）'
-              });
-              if (hasInitializedMessageIds && !knownOfficeMessageIds.has(msgKey)) {
-                hasBrandNewOfficeMsg = true;
-              }
+            if (unconf && hasInitializedMessageIds && !knownOfficeMessageIds.has(msgKey)) {
+              hasBrandNewOfficeMsg = true;
             }
             return unconf;
           }
@@ -2197,14 +2359,6 @@
             currentOfficeIds.add(memoKey);
             const unconf = isMessageUnconfirmed(activeDispatchMemo) && !confirmedIds.includes(memoKey);
             if (unconf) {
-              if (!unconfirmedItems.some((it) => it.msgKey === memoKey || (activeDispatchMemo.memoId && it.id === activeDispatchMemo.memoId))) {
-                unconfirmedItems.push({
-                  id: activeDispatchMemo.memoId || activeDispatchMemo.id || '',
-                  msgKey: memoKey,
-                  time: activeDispatchMemo.sentAt ? `${activeDispatchMemo.sentAt} 送信` : '新着メッセージ',
-                  text: memoText
-                });
-              }
               if (hasInitializedMessageIds && !knownOfficeMessageIds.has(memoKey)) {
                 hasBrandNewOfficeMsg = true;
               }
@@ -2230,228 +2384,129 @@
           badgeEl.classList.remove('animate-bounce');
         }
         lastKnownUnreadCount = unread;
-
-        renderUrgentMessagePopup(unconfirmedItems);
       }
 
-      let currentUrgentUnconfirmedList = [];
-      let lastRenderedUrgentKey = '';
-
-      function renderUrgentMessagePopup(unconfirmedItems) {
-        currentUrgentUnconfirmedList = Array.isArray(unconfirmedItems) ? unconfirmedItems : [];
-        const overlay = document.getElementById('urgent-message-overlay');
-        const card = document.getElementById('urgent-message-card');
-        if (!overlay || !card) return;
-
-        const chatScreenEl = document.getElementById('chat-sub-screen');
-        const isChatOpen = chatScreenEl && !chatScreenEl.classList.contains('hidden');
-
-        if (currentUrgentUnconfirmedList.length === 0 || isChatOpen) {
-          overlay.classList.add('hidden');
-          overlay.classList.remove('flex');
-          lastRenderedUrgentKey = '';
-          return;
-        }
-
-        const topItem = currentUrgentUnconfirmedList[0];
-        document.getElementById('urgent-sent-time').textContent = topItem.time;
-        document.getElementById('urgent-message-body').textContent = topItem.text;
-
-        const countBadge = document.getElementById('urgent-count-badge');
-        if (countBadge) {
-          if (currentUrgentUnconfirmedList.length > 1) {
-            countBadge.textContent = `残り ${currentUrgentUnconfirmedList.length}件`;
-            countBadge.classList.remove('hidden');
-          } else {
-            countBadge.classList.add('hidden');
+      let chatBtnDebugTimer = null;
+      const openChatBtnEl = document.getElementById('open-chat-screen-btn');
+      openChatBtnEl.addEventListener('touchstart', () => {
+        chatBtnDebugTimer = setTimeout(() => {
+          const d = window.__lastGasRawDebug;
+          if (!d) {
+            showToast('GAS応答データ未受信');
+            return;
           }
-        }
-
-        const wasHidden = overlay.classList.contains('hidden');
-        overlay.classList.remove('hidden');
-        overlay.classList.add('flex');
-
-        if (wasHidden || lastRenderedUrgentKey !== topItem.msgKey) {
-          lastRenderedUrgentKey = topItem.msgKey;
-          card.classList.remove('urgent-card-enter');
-          void card.offsetWidth;
-          card.classList.add('urgent-card-enter');
-        }
-      }
-
-      async function handleUrgentPopupConfirm(openChatAfter = false) {
-        if (currentUrgentUnconfirmedList.length === 0) return;
-        triggerUrgentConfirmEnergeticTone();
-
-        const targetItem = currentUrgentUnconfirmedList[0];
-        const confirmedIds = JSON.parse(localStorage.getItem('store_confirmed_chat_ids') || '[]');
-        [targetItem.id, targetItem.msgKey].forEach((k) => {
-          if (k && !confirmedIds.includes(String(k))) {
-            confirmedIds.push(String(k));
-          }
-        });
-        localStorage.setItem('store_confirmed_chat_ids', JSON.stringify(confirmedIds.slice(-100)));
-
-        if (Array.isArray(chatMessagesList)) {
-          chatMessagesList.forEach((m) => {
-            const mKey = String(m.id || `${m.sender}_${m.time}_${m.text}`);
-            if ((targetItem.id && String(m.id) === String(targetItem.id)) || mKey === targetItem.msgKey) {
-              m.confirmed = true;
-            }
-          });
-        }
-        if (activeDispatchMemo) {
-          const memoKey = String(activeDispatchMemo.memoId || activeDispatchMemo.id || `office_${activeDispatchMemo.sentAt}_${activeDispatchMemo.message || activeDispatchMemo.text}`);
-          if ((targetItem.id && String(activeDispatchMemo.memoId) === String(targetItem.id)) || memoKey === targetItem.msgKey) {
-            activeDispatchMemo = null;
-          }
-        }
-
-        updateChatUnreadBadge();
-        renderChatMessages();
-
-        if (gasWebAppUrl) {
-          fetch(gasWebAppUrl, {
-            method: 'POST',
-            mode: 'no-cors',
-            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            body: JSON.stringify({
-              action: 'confirmMemo',
-              excelCarIndex: excelCarIndex,
-              memoId: targetItem.id || ''
-            })
-          }).catch(() => {});
-        }
-
-        if (openChatAfter) {
-          const overlay = document.getElementById('urgent-message-overlay');
-          if (overlay) {
-            overlay.classList.add('hidden');
-            overlay.classList.remove('flex');
-          }
-          document.getElementById('open-chat-screen-btn').click();
-        } else {
-          showToast('事務所へ「確認しました」を送信しました');
-        }
-      }
-
-      document.getElementById('urgent-confirm-btn').addEventListener('click', () => handleUrgentPopupConfirm(false));
-      document.getElementById('urgent-open-chat-btn').addEventListener('click', () => handleUrgentPopupConfirm(true));
+          const keys = Object.keys(d).join(',');
+          const cLen = Array.isArray(d.chatMessages) ? d.chatMessages.length : (Array.isArray(d.messages) ? d.messages.length : 'なし');
+          const mStr = d.dispatchMemo ? 'あり' : 'なし';
+          showToast(`診断: chat=${cLen} / memo=${mStr} / keys=${keys}`);
+        }, 1000);
+      }, { passive: true });
+      openChatBtnEl.addEventListener('touchend', () => clearTimeout(chatBtnDebugTimer));
+      openChatBtnEl.addEventListener('touchmove', () => clearTimeout(chatBtnDebugTimer));
 
       function renderChatMessages() {
         const container = document.getElementById('chat-messages-container');
         if (!container) return;
         container.innerHTML = '';
 
-        // ① メッセージ画面中央の日付バッジ（12/1(金)形式）
-        const dateHeader = document.createElement('div');
-        dateHeader.className = 'flex justify-center my-1 shrink-0';
-        dateHeader.innerHTML = `<span class="bg-slate-900/25 text-white text-[11px] font-extrabold px-3.5 py-1 rounded-full tabular-nums shadow-2xs">${getFormattedDeliveryDateWithDay()}</span>`;
-        container.appendChild(dateHeader);
+        const datePillWrap = document.createElement('div');
+        datePillWrap.className = 'flex justify-center my-1';
+        const datePill = document.createElement('span');
+        datePill.className = 'px-3.5 py-1 rounded-full bg-slate-900/35 text-white text-xs font-extrabold tracking-wide backdrop-blur-xs';
+        datePill.textContent = getFormattedDeliveryDateWithDay();
+        datePillWrap.appendChild(datePill);
+        container.appendChild(datePillWrap);
 
         const deletedIds = JSON.parse(localStorage.getItem('store_deleted_chat_ids') || '[]');
-        const confirmedIds = JSON.parse(localStorage.getItem('store_confirmed_chat_ids') || '[]');
-        const combined = Array.isArray(chatMessagesList) ? [...chatMessagesList] : [];
-        if (activeDispatchMemo && (activeDispatchMemo.message || activeDispatchMemo.text)) {
+        const list = (Array.isArray(chatMessagesList) ? [...chatMessagesList] : [])
+          .filter((m) => !deletedIds.includes(String(m.id || `${m.sender}_${m.time}_${m.text}`)));
+
+        if (list.length === 0 && activeDispatchMemo && (activeDispatchMemo.message || activeDispatchMemo.text)) {
           const memoText = activeDispatchMemo.message || activeDispatchMemo.text;
-          const memoId = activeDispatchMemo.memoId || activeDispatchMemo.id || '';
-          const alreadyIncluded = combined.some((m) => (memoId && String(m.id) === String(memoId)) || (isMessageFromOffice(m) && m.text === memoText));
-          if (!alreadyIncluded) {
-            combined.unshift({
-              id: memoId,
+          const memoKey = String(activeDispatchMemo.memoId || activeDispatchMemo.id || `office_${activeDispatchMemo.sentAt}_${memoText}`);
+          if (!deletedIds.includes(memoKey)) {
+            list.push({
+              id: activeDispatchMemo.memoId || activeDispatchMemo.id,
               sender: 'office',
               text: memoText,
               time: activeDispatchMemo.sentAt || '',
-              confirmed: !isMessageUnconfirmed(activeDispatchMemo)
+              confirmed: !isMessageUnconfirmed(activeDispatchMemo),
+              imageData: ''
             });
           }
         }
 
-        const visibleMessages = combined.filter((msg) => {
-          const msgKey = String(msg.id || `${msg.sender}_${msg.time}_${msg.text}`);
-          return !deletedIds.includes(msgKey);
-        });
-
-        if (visibleMessages.length === 0) {
-          const emptyEl = document.createElement('div');
-          emptyEl.className = 'text-center text-base font-extrabold text-slate-500 py-12';
-          emptyEl.textContent = '現在メッセージはありません';
-          container.appendChild(emptyEl);
+        if (list.length === 0) {
+          const emptyMsg = document.createElement('div');
+          emptyMsg.className = 'text-center text-base font-extrabold text-slate-600 py-12';
+          emptyMsg.textContent = '事務所とのメッセージ履歴はまだありません';
+          container.appendChild(emptyMsg);
           return;
         }
 
-        visibleMessages.forEach((msg) => {
+        list.forEach((msg) => {
           const isOffice = isMessageFromOffice(msg);
           const msgKey = String(msg.id || `${msg.sender}_${msg.time}_${msg.text}`);
           const wrap = document.createElement('div');
-          wrap.className = `flex flex-col ${isOffice ? 'items-start' : 'items-end'} w-full`;
+          wrap.className = isOffice ? 'flex flex-col items-start max-w-[88%]' : 'flex flex-col items-end self-end max-w-[88%] ml-auto';
 
-          if (isOffice) {
-            const nameTag = document.createElement('span');
-            nameTag.className = 'text-[11px] font-black text-slate-700 mb-1 ml-2';
-            nameTag.textContent = '🏢 事務所（運行管理）';
-            wrap.appendChild(nameTag);
-          }
+          const senderLabel = document.createElement('div');
+          senderLabel.className = 'text-xs font-extrabold text-slate-600 mb-1 px-1';
+          senderLabel.textContent = isOffice ? '事務所' : `${excelCarIndex}号車`;
+          wrap.appendChild(senderLabel);
 
           const rowLine = document.createElement('div');
-          rowLine.className = `flex items-end gap-1.5 max-w-[88%] ${isOffice ? 'flex-row' : 'flex-row-reverse'}`;
+          rowLine.className = isOffice ? 'flex items-end gap-1.5 max-w-full' : 'flex items-end justify-end gap-1.5 max-w-full';
 
           const bubble = document.createElement('div');
           bubble.className = isOffice
-            ? 'line-bubble-office bg-white text-slate-900 px-3.5 py-2.5 shadow-xs space-y-2 border border-slate-200/80'
-            : 'line-bubble-driver bg-blue-600 text-white px-3.5 py-2.5 shadow-xs space-y-2';
+            ? 'line-bubble-office bg-white border border-slate-200 px-3.5 py-2.5 shadow-xs space-y-2 select-none'
+            : 'line-bubble-driver bg-blue-600 text-white px-3.5 py-2.5 shadow-xs space-y-2 select-none';
 
           let pressTimer = null;
-          const startPress = () => {
+          const startLongPress = () => {
             pressTimer = setTimeout(() => {
               if (navigator.vibrate) navigator.vibrate(25);
-              openChatDeleteConfirm(msgKey, msg.text || '（画像メッセージ）');
-            }, 600);
+              openChatDeleteConfirm(msgKey, msg.text || '（添付写真）');
+            }, 650);
           };
-          const cancelPress = () => {
+          const cancelLongPress = () => {
             if (pressTimer) {
               clearTimeout(pressTimer);
               pressTimer = null;
             }
           };
-          bubble.addEventListener('touchstart', startPress, { passive: true });
-          bubble.addEventListener('touchend', cancelPress);
-          bubble.addEventListener('touchmove', cancelPress);
-          bubble.addEventListener('mousedown', startPress);
-          bubble.addEventListener('mouseup', cancelPress);
-          bubble.addEventListener('mouseleave', cancelPress);
-          bubble.addEventListener('contextmenu', (ev) => {
-            ev.preventDefault();
-            openChatDeleteConfirm(msgKey, msg.text || '（画像メッセージ）');
-          });
-
-          if (msg.imageData) {
-            const imgEl = document.createElement('img');
-            imgEl.src = msg.imageData;
-            imgEl.alt = '添付写真';
-            imgEl.className = 'rounded-xl max-h-48 w-auto object-cover border border-black/10';
-            bubble.appendChild(imgEl);
-          }
+          bubble.addEventListener('touchstart', startLongPress, { passive: true });
+          bubble.addEventListener('touchend', cancelLongPress);
+          bubble.addEventListener('touchmove', cancelLongPress);
+          bubble.addEventListener('mousedown', startLongPress);
+          bubble.addEventListener('mouseup', cancelLongPress);
+          bubble.addEventListener('mouseleave', cancelLongPress);
 
           if (msg.text) {
-            const p = document.createElement('p');
-            p.className = 'text-sm font-bold leading-relaxed whitespace-pre-wrap break-words';
+            const p = document.createElement('div');
+            p.className = 'text-base font-bold leading-relaxed whitespace-pre-wrap break-words';
             p.textContent = msg.text;
             bubble.appendChild(p);
           }
 
+          if (msg.imageData) {
+            const img = document.createElement('img');
+            img.src = msg.imageData;
+            img.alt = '添付写真';
+            img.className = 'max-w-full max-h-52 rounded-xl border border-slate-200/60 object-cover';
+            bubble.appendChild(img);
+          }
+
           if (isOffice) {
-            const isConfirmed = !isMessageUnconfirmed(msg) || confirmedIds.includes(msgKey);
             const okBtn = document.createElement('button');
             okBtn.type = 'button';
-            okBtn.className = isConfirmed
-              ? 'w-full py-1.5 px-3 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-900 font-black text-xs flex items-center justify-center gap-1.5 transition'
-              : 'w-full py-2 px-3 rounded-xl bg-rose-50 hover:bg-rose-100 active:scale-95 border border-rose-200 text-rose-900 font-black text-xs flex items-center justify-center gap-1.5 transition cursor-pointer';
-            okBtn.innerHTML = isConfirmed
-              ? '<span class="ok-pill px-2 py-0.5 rounded-full bg-emerald-500 text-white text-[10px] font-black">OK</span><span>確認済</span>'
-              : '<span class="ok-pill px-2 py-0.5 rounded-full bg-slate-300 text-slate-600 text-[10px] font-black transition-all">OK</span><span>タップして確認完了</span>';
-
-            if (!isConfirmed) {
+            if (msg.confirmed) {
+              okBtn.className = 'w-full py-1.5 px-3.5 rounded-full bg-slate-100 border border-slate-200 text-slate-700 font-black text-xs flex items-center justify-between gap-2';
+              okBtn.innerHTML = '<span>確認しました。</span><span class="px-2.5 py-0.5 rounded-full bg-emerald-500 text-white text-[11px] font-black tracking-wider">OK</span>';
+            } else {
+              okBtn.className = 'w-full py-1.5 px-3.5 rounded-full bg-rose-50 hover:bg-rose-100/80 active:scale-95 border border-rose-200 text-rose-900 font-black text-xs flex items-center justify-between gap-2 shadow-2xs transition';
+              okBtn.innerHTML = '<span>確認しました。</span><span class="ok-pill px-2.5 py-0.5 rounded-full bg-slate-300 text-slate-600 text-[11px] font-black tracking-wider transition-colors duration-200">OK</span>';
               okBtn.addEventListener('click', () => {
                 if (okBtn.dataset.sending === '1') return;
                 okBtn.dataset.sending = '1';
@@ -2611,7 +2666,6 @@
 
       document.getElementById('close-chat-screen-btn').addEventListener('click', () => {
         hideChatSubScreenUI();
-        updateChatUnreadBadge();
         if (isChatHistoryPushed) {
           isChatHistoryPushed = false;
           try {
@@ -2694,23 +2748,14 @@
                 sentAt: timeStr
               })
             });
-            setTimeout(() => fetchSheetData(true), 1200);
-          } catch (e) {}
+            setTimeout(() => {
+              fetchSheetData(true);
+            }, 900);
+          } catch (err) {}
         }
       }
 
-      const chatSendBtnEl = document.getElementById('chat-send-btn');
-      let lastDirectSendAt = 0;
-      const triggerOneTapSend = (e) => {
-        if (e) e.preventDefault();
-        const now = Date.now();
-        if (now - lastDirectSendAt < 350) return;
-        lastDirectSendAt = now;
-        sendDriverChatMessage();
-      };
-      chatSendBtnEl.addEventListener('pointerdown', triggerOneTapSend);
-      chatSendBtnEl.addEventListener('touchstart', triggerOneTapSend, { passive: false });
-      chatSendBtnEl.addEventListener('click', triggerOneTapSend);
+      document.getElementById('chat-send-btn').addEventListener('click', sendDriverChatMessage);
       document.getElementById('chat-message-input').addEventListener('keydown', (e) => {
         if (e.key === 'Enter' && !e.isComposing) {
           e.preventDefault();
