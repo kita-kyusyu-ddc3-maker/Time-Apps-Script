@@ -601,14 +601,14 @@
           </p>
 
           <div class="space-y-2.5 pt-0.5">
-            <button type="button" id="urgent-confirm-btn" class="w-full py-4 px-5 rounded-2xl bg-gradient-to-b from-rose-600 to-red-700 hover:from-rose-500 hover:to-red-600 active:scale-[0.98] text-white font-black text-lg tracking-wide shadow-[0_10px_25px_rgba(225,29,72,0.38)] flex items-center justify-center gap-2.5 transition cursor-pointer">
+            <button type="button" id="urgent-confirm-btn" class="w-full py-4 px-5 rounded-2xl bg-gradient-to-b from-rose-600 to-red-700 hover:from-rose-500 hover:to-red-600 active:scale-[0.98] text-white font-black text-lg tracking-wide shadow-sm flex items-center justify-center gap-2.5 transition cursor-pointer">
               <svg class="w-6 h-6 text-white shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
                 <polyline points="20 6 9 17 4 12"/>
               </svg>
               <span>OK（確認しました）</span>
             </button>
 
-            <button type="button" id="urgent-open-chat-btn" class="w-full py-3.5 px-3 rounded-2xl bg-blue-600 hover:bg-blue-700 active:scale-[0.98] text-white font-black text-[13px] tracking-tight shadow-[0_6px_18px_rgba(37,99,235,0.28)] flex items-center justify-center gap-1.5 transition cursor-pointer whitespace-nowrap">
+            <button type="button" id="urgent-open-chat-btn" class="w-full py-3.5 px-3 rounded-2xl bg-blue-600 hover:bg-blue-700 active:scale-[0.98] text-white font-black text-[13px] tracking-tight shadow-sm flex items-center justify-center gap-1.5 transition cursor-pointer whitespace-nowrap">
               <svg class="w-4 h-4 text-white shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
               </svg>
@@ -2332,15 +2332,10 @@
         if (!container) return;
         container.innerHTML = '';
 
-        // ② メッセージ画面中央の日付バッジを復活
-        const days = ['日', '月', '火', '水', '木', '金', '土'];
-        const y = deliveryDate.getFullYear();
-        const m = deliveryDate.getMonth() + 1;
-        const d = deliveryDate.getDate();
-        const w = days[deliveryDate.getDay()];
+        // ① メッセージ画面中央の日付バッジ（12/1(金)形式）
         const dateHeader = document.createElement('div');
         dateHeader.className = 'flex justify-center my-1 shrink-0';
-        dateHeader.innerHTML = `<span class="bg-slate-900/25 text-white text-[11px] font-extrabold px-3.5 py-1 rounded-full tabular-nums shadow-2xs">${y}年${m}月${d}日(${w})</span>`;
+        dateHeader.innerHTML = `<span class="bg-slate-900/25 text-white text-[11px] font-extrabold px-3.5 py-1 rounded-full tabular-nums shadow-2xs">${getFormattedDeliveryDateWithDay()}</span>`;
         container.appendChild(dateHeader);
 
         const deletedIds = JSON.parse(localStorage.getItem('store_deleted_chat_ids') || '[]');
@@ -2688,14 +2683,23 @@
                 sentAt: timeStr
               })
             });
-            setTimeout(() => {
-              fetchSheetData(true);
-            }, 900);
-          } catch (err) {}
+            setTimeout(() => fetchSheetData(true), 1200);
+          } catch (e) {}
         }
       }
 
-      document.getElementById('chat-send-btn').addEventListener('click', sendDriverChatMessage);
+      const chatSendBtnEl = document.getElementById('chat-send-btn');
+      let lastDirectSendAt = 0;
+      const triggerOneTapSend = (e) => {
+        if (e) e.preventDefault();
+        const now = Date.now();
+        if (now - lastDirectSendAt < 350) return;
+        lastDirectSendAt = now;
+        sendDriverChatMessage();
+      };
+      chatSendBtnEl.addEventListener('pointerdown', triggerOneTapSend);
+      chatSendBtnEl.addEventListener('touchstart', triggerOneTapSend, { passive: false });
+      chatSendBtnEl.addEventListener('click', triggerOneTapSend);
       document.getElementById('chat-message-input').addEventListener('keydown', (e) => {
         if (e.key === 'Enter' && !e.isComposing) {
           e.preventDefault();
