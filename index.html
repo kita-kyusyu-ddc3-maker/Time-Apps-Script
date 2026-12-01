@@ -640,20 +640,8 @@
     let activeCourseType = '1';
     let course1Code = String(100 + excelCarIndex);
     let course2Code = String(200 + excelCarIndex);
-    let course1Stores = [
-      { order: 1, name: '神戸三宮中央店', scheduled: '01:30' },
-      { order: 2, name: '元町駅前店', scheduled: '02:05' },
-      { order: 3, name: '兵庫駅南口店', scheduled: '02:40' },
-      { order: 4, name: '長田本町店', scheduled: '03:15' },
-      { order: 5, name: '須磨海浜公園店', scheduled: '03:50' },
-      { order: 6, name: '垂水駅前店', scheduled: '04:25' }
-    ];
-    let course2Stores = [
-      { order: 1, name: '芦屋川駅前店', scheduled: '06:15' },
-      { order: 2, name: '西宮北口店', scheduled: '06:50' },
-      { order: 3, name: '甲子園口店', scheduled: '07:25' },
-      { order: 4, name: '尼崎センタープール前店', scheduled: '08:05' }
-    ];
+    let course1Stores = [];
+    let course2Stores = [];
 
     let arrivalLogs = [];
     let selectedStoreForModal = null;
@@ -1341,7 +1329,7 @@
       if (stores.length === 0) {
         const empty = document.createElement('div');
         empty.className = 'bg-white rounded-3xl p-8 text-center border border-slate-100 text-xs font-bold text-slate-400';
-        empty.textContent = 'この便の店舗データはありません';
+        empty.textContent = isFetchingSheetData ? 'スケジュールを読み込み中です...' : 'この便の店舗データはありません（右上の↻で再読込）';
         container.appendChild(empty);
         return;
       }
@@ -1723,7 +1711,7 @@
       }
 
       const abortCtrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-      const timeoutTimer = abortCtrl ? setTimeout(() => abortCtrl.abort(), 10000) : null;
+      const timeoutTimer = abortCtrl ? setTimeout(() => abortCtrl.abort(), 20000) : null;
 
       try {
         const query = new URLSearchParams({
@@ -1744,8 +1732,8 @@
         try {
           res = await fetch(`${gasWebAppUrl}?${query.toString()}`, fetchOptions);
         } catch (firstNetErr) {
-          // 電波瞬断やGASリダイレクト遅延時は600ms後に1回自動リトライ
-          await new Promise((r) => setTimeout(r, 600));
+          // 電波瞬断やGASリダイレクト遅延時は900ms後に自動リトライ
+          await new Promise((r) => setTimeout(r, 900));
           res = await fetch(`${gasWebAppUrl}?${query.toString()}`, {
             method: 'GET',
             redirect: 'follow'
