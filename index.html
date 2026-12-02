@@ -39,7 +39,6 @@
       background-position: right 0.9rem center;
       background-size: 1rem;
     }
-    /* iPhoneタイマー風 ドラムロール（ピッカーホイール） */
     .wheel-viewport {
       position: relative;
       height: 168px;
@@ -101,7 +100,6 @@
       font-size: 1.85rem;
       font-weight: 900;
     }
-    /* LINE風吹き出しのしっぽデザイン（上部からカーブして尖る本物のLINE形状） */
     .line-bubble-office {
       position: relative;
       border-radius: 18px;
@@ -152,7 +150,6 @@
       background: #c7d6ec;
       border-bottom-left-radius: 12px;
     }
-    /* オープニング（オンボーディング）専用スタイル（既存UIに一切干渉しない独立レイヤー） */
     #onboarding-overlay {
       transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1), transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
     }
@@ -216,7 +213,7 @@
       <p class="mt-3.5 text-[14px] leading-[1.6] font-semibold text-white/95 max-w-[310px] drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)]">
         Smart arrival tracking and instant office dispatch support for every driver.
       </p>
-      <button type="button" id="onboarding-go-started-btn" class="mt-6 w-full py-4 rounded-2xl bg-[#3EE6A8] hover:bg-[#34d69a] active:scale-[0.985] text-[#051811] font-extrabold text-[16px] tracking-wide shadow-[0_10px_28px_rgba(0,0,0,0.5)] transition">
+      <button type="button" id="onboarding-go-started-btn" onclick="dismissOnboardingScreen()" class="mt-6 w-full py-4 rounded-2xl bg-[#3EE6A8] hover:bg-[#34d69a] active:scale-[0.985] text-[#051811] font-extrabold text-[16px] tracking-wide shadow-[0_10px_28px_rgba(0,0,0,0.5)] transition cursor-pointer">
         Go started
       </button>
     </div>
@@ -236,7 +233,6 @@
           <div class="min-w-0">
             <div class="flex items-center gap-1.5 whitespace-nowrap">
               <h1 id="fixed-car-label" class="text-lg font-black tracking-tight text-slate-900 leading-none whitespace-nowrap shrink-0">--号車</h1>
-              <!-- 運行携帯（?admin=1）専用：タップで号車選択パネルを開くボタン -->
               <button type="button" id="admin-car-switcher-btn" class="hidden items-center gap-1 bg-violet-100 active:bg-violet-200 text-violet-950 border border-violet-300 rounded-xl px-2.5 py-1 text-xs font-black shadow-2xs transition whitespace-nowrap shrink-0">
                 <span id="admin-car-btn-label">0号車</span>
                 <svg class="w-3.5 h-3.5 text-violet-700" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"/></svg>
@@ -270,7 +266,6 @@
         </div>
       </div>
 
-      <!-- 便切替ピル・セグメントコントロール -->
       <div id="course-tabs-grid" class="mt-3.5 bg-slate-200/70 p-1 rounded-2xl grid grid-cols-2 gap-1">
         <button type="button" id="tab-course-1" class="py-2 px-3 rounded-xl text-xs font-extrabold transition-all flex items-center justify-center gap-1.5 bg-white text-slate-900 shadow-xs">
           <span>1便</span>
@@ -336,7 +331,7 @@
       </div>
     </div>
 
-    <!-- 5. モーダル1：店着時間を入力する画面（シックな白デザイン） -->
+    <!-- 5. モーダル1：店着時間を入力する画面 -->
     <div id="arrival-modal" class="fixed inset-0 bg-zinc-950/35 backdrop-blur-xs z-40 hidden items-end sm:items-center justify-center p-0 sm:p-4">
       <div class="bg-[#FCFCFD] w-full max-w-md rounded-t-[2rem] sm:rounded-[2rem] p-6 shadow-[0_20px_50px_rgba(24,24,27,0.16)] border-t sm:border border-zinc-200/80 space-y-5 animate-modal-in max-h-[92vh] overflow-y-auto">
         <div class="w-10 h-1 bg-zinc-200 rounded-full mx-auto -mt-2 mb-1 sm:hidden"></div>
@@ -366,7 +361,6 @@
 
           <div class="bg-white rounded-3xl px-3 py-2.5 border border-zinc-200/85 shadow-[0_2px_12px_rgba(24,24,27,0.04)] relative">
             <div class="grid grid-cols-11 items-center">
-              <!-- 時 (HOUR) ドラムリール -->
               <div class="col-span-5 flex flex-col items-center">
                 <span class="text-[10px] font-extrabold text-zinc-400 tracking-wider mb-0.5">時 (HOUR)</span>
                 <div id="wheel-hour-viewport" class="wheel-viewport w-full rounded-2xl">
@@ -376,12 +370,10 @@
                 </div>
               </div>
 
-              <!-- 中央コロン -->
               <div class="col-span-1 flex flex-col items-center justify-center pt-4">
                 <span class="text-2xl font-black text-zinc-800 pb-1">:</span>
               </div>
 
-              <!-- 分 (MIN) ドラムリール -->
               <div class="col-span-5 flex flex-col items-center">
                 <span class="text-[10px] font-extrabold text-zinc-400 tracking-wider mb-0.5">分 (MIN)</span>
                 <div id="wheel-minute-viewport" class="wheel-viewport w-full rounded-2xl">
@@ -391,7 +383,6 @@
                 </div>
               </div>
             </div>
-            <!-- 値保持用の隠しinput -->
             <input type="hidden" id="select-hour" value="00" />
             <input type="hidden" id="select-minute" value="00" />
           </div>
@@ -442,7 +433,6 @@
           </div>
         </div>
 
-        <!-- ★追加：他端末導入用の号車別QRコード発行セクション -->
         <div class="border-t border-zinc-200/80 pt-4 space-y-3">
           <div>
             <h3 class="text-sm font-black text-zinc-900">他端末導入用 QRコード発行</h3>
@@ -635,7 +625,19 @@
   </div>
 
   <script>
-    // ⑤ 起動直後にCAR15が出ないよう、URLパラメータ → localStorage保存値 の順で本来の号車番号を即座に確定
+    function dismissOnboardingScreen() {
+      const overlay = document.getElementById('onboarding-overlay');
+      try {
+        sessionStorage.setItem('store_arrival_onboarding_session_done', '1');
+      } catch (e) {}
+      if (!overlay) return;
+      overlay.classList.add('is-closing');
+      setTimeout(() => {
+        overlay.style.display = 'none';
+        document.documentElement.classList.add('is-onboarding-dismissed');
+      }, 360);
+    }
+
     const urlParams = new URLSearchParams(window.location.search);
     const paramCarRaw = urlParams.get('car');
     const paramCar = paramCarRaw !== null ? parseInt(paramCarRaw, 10) : NaN;
@@ -654,12 +656,10 @@
     let isSingleCourseCar = (excelCarIndex === 14);
     const isAdminMode = (urlParams.get('admin') === '1');
 
-    // 初期描画の瞬間に本来のCARナンバーを即反映
     document.getElementById('fixed-car-num').textContent = String(excelCarIndex).padStart(2, '0');
     document.getElementById('fixed-car-label').textContent = `${excelCarIndex}号車`;
     document.getElementById('fixed-course-summary').textContent = `${100 + excelCarIndex} / ${200 + excelCarIndex}コース`;
 
-    // ★QRコードのURLパラメータ(?gas=...)があれば自動取得してスマホに永続保存（一発自動接続）
     const paramGasUrl = urlParams.get('gas');
     if (paramGasUrl && paramGasUrl.startsWith('http')) {
       localStorage.setItem('store_arrival_gas_url', paramGasUrl.trim());
@@ -669,14 +669,12 @@
       localStorage.setItem('store_arrival_office_phone', paramOfficePhone.trim());
     }
 
-    // 自分自身のGASウェブアプリURLを自動検出
     const AUTO_GAS_URL = (typeof google !== 'undefined' && google.script && google.script.run)
       ? window.location.href.split('?')[0]
       : '';
     let gasWebAppUrl = localStorage.getItem('store_arrival_gas_url') || AUTO_GAS_URL;
     let officePhoneNumber = localStorage.getItem('store_arrival_office_phone') || '';
 
-    // ★ダブルタップリロード直後の「更新中...」判定（デモ表示の一瞬チラつき防止）
     let isManualReloading = false;
     try {
       if (sessionStorage.getItem('store_arrival_reloading') === '1' || urlParams.get('reloading') === '1') {
@@ -710,14 +708,12 @@
       return new Date(now.getFullYear(), now.getMonth(), now.getDate());
     }
 
-    // ⑥ 現在の稼働日（当日）より過去日（前日以前）かどうかを判定
     function isPastDeliveryDate() {
       const todayEff = getInitialDeliveryDate();
       const currentTarget = new Date(deliveryDate.getFullYear(), deliveryDate.getMonth(), deliveryDate.getDate());
       return currentTarget.getTime() < todayEff.getTime();
     }
 
-    // 現在の稼働日（午前6時切り替え基準）以上（当日または未来日）かどうかを判定
     function isAtOrAfterCurrentDeliveryDate() {
       const todayEff = getInitialDeliveryDate();
       const currentTarget = new Date(deliveryDate.getFullYear(), deliveryDate.getMonth(), deliveryDate.getDate());
@@ -739,13 +735,12 @@
     let hourWheelController = null;
     let minuteWheelController = null;
 
-    // ★裏側同期制御用のタイムスタンプ＆多重通信ロック
     let lastFetchTimestamp = 0;
     let isFetchingSheetData = false;
     let fetchingStartedAt = 0;
     let lastKnownUnreadCount = 0;
     let knownOfficeMessageIds = new Set();
-    let hasInitializedMessageIds = true;
+    let hasInitializedMessageIds = false;
     let autoPollTimerId = null;
 
     function pad2(n) {
@@ -802,18 +797,18 @@
       }, 2800);
     }
 
-    // 店舗データを配列の並び順（1, 2, 3...）として確実に正規化
     function normalizeStoreArray(rawList) {
       if (!Array.isArray(rawList)) return [];
       return rawList.map((item, idx) => {
         if (typeof item === 'string') {
-          return { order: idx + 1, name: item, scheduled: '' };
+          return { order: idx + 1, name: item, scheduled: '', avgArrival: '' };
         }
         return {
           ...item,
           order: idx + 1,
           name: item.name ?? item.storeName ?? item.shopName ?? item.store ?? `店舗${idx + 1}`,
-          scheduled: item.scheduled ?? item.scheduledTime ?? item.targetTime ?? item.time ?? ''
+          scheduled: item.scheduled ?? item.scheduledTime ?? item.targetTime ?? item.time ?? '',
+          avgArrival: item.avgArrival ?? ''
         };
       });
     }
@@ -847,7 +842,6 @@
       });
     }
 
-    // Web Audio API サウンド
     let sharedAudioCtx = null;
     let audioUnlocked = false;
     function getAudioCtx() {
@@ -908,17 +902,14 @@
         const ctx = getAudioCtx();
         if (!ctx) return;
         const now = ctx.currentTime;
-
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
         osc.type = 'triangle';
         osc.frequency.setValueAtTime(1650, now);
         osc.frequency.exponentialRampToValueAtTime(620, now + 0.018);
-
         gain.gain.setValueAtTime(0.001, now);
         gain.gain.linearRampToValueAtTime(0.085, now + 0.002);
         gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.022);
-
         osc.connect(gain);
         gain.connect(ctx.destination);
         osc.start(now);
@@ -953,7 +944,6 @@
         const ctx = getAudioCtx();
         if (!ctx) return;
         const now = ctx.currentTime;
-
         const toneOsc = ctx.createOscillator();
         const toneGain = ctx.createGain();
         toneOsc.type = 'sine';
@@ -966,35 +956,9 @@
         toneGain.connect(ctx.destination);
         toneOsc.start(now);
         toneOsc.stop(now + 0.4);
-
-        const duration = 0.48;
-        const bufferSize = Math.floor(ctx.sampleRate * duration);
-        const noiseBuffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
-        const output = noiseBuffer.getChannelData(0);
-        for (let i = 0; i < bufferSize; i++) {
-          output[i] = (Math.random() * 2 - 1) * 0.5;
-        }
-        const whiteNoise = ctx.createBufferSource();
-        whiteNoise.buffer = noiseBuffer;
-        const filter = ctx.createBiquadFilter();
-        filter.type = 'bandpass';
-        filter.Q.value = 2.6;
-        filter.frequency.setValueAtTime(1100, now);
-        filter.frequency.exponentialRampToValueAtTime(5200, now + 0.24);
-        filter.frequency.exponentialRampToValueAtTime(7800, now + duration);
-        const noiseGain = ctx.createGain();
-        noiseGain.gain.setValueAtTime(0.001, now);
-        noiseGain.gain.linearRampToValueAtTime(0.11, now + 0.09);
-        noiseGain.gain.exponentialRampToValueAtTime(0.0008, now + duration);
-        whiteNoise.connect(filter);
-        filter.connect(noiseGain);
-        noiseGain.connect(ctx.destination);
-        whiteNoise.start(now);
-        whiteNoise.stop(now + duration);
       } catch (e) {}
     }
 
-    // ★事務所からの緊急伝言通知音（優しい2音チャイム）
     function triggerDispatchMemoAlertSound() {
       try {
         if (navigator.vibrate) navigator.vibrate([40, 60, 40]);
@@ -1056,7 +1020,6 @@
       } catch (e) {}
     }
 
-    // ② iPhoneタイマー風 縦型ドラムホイール（前後回転エンドレス無限ループ＋慣性スクロール）
     function createDrumWheel({ viewportId, reelId, hiddenInputId, maxCount, onValueChange }) {
       const viewport = document.getElementById(viewportId);
       const reel = document.getElementById(reelId);
@@ -1158,12 +1121,10 @@
       function startInertia(initialVel) {
         cancelAnimationFrame(animFrameId);
         let vel = initialVel;
-
         function inertiaStep() {
           vel *= 0.92;
           const nextOffset = currentOffset + vel;
           renderWheel(nextOffset, false);
-
           if (Math.abs(vel) < 0.7) {
             snapToNearest();
             return;
@@ -1189,14 +1150,10 @@
         const y = e.touches[0].clientY;
         const now = performance.now();
         const dt = now - lastTouchTime;
-        if (dt > 0) {
-          velocity = ((y - lastTouchY) / dt) * 16;
-        }
+        if (dt > 0) velocity = ((y - lastTouchY) / dt) * 16;
         lastTouchY = y;
         lastTouchTime = now;
-
-        const deltaY = y - startY;
-        renderWheel(startOffset + deltaY, false);
+        renderWheel(startOffset + (y - startY), false);
       }, { passive: true });
 
       viewport.addEventListener('touchend', (e) => {
@@ -1209,16 +1166,12 @@
             endY
           );
           if (targetEl && targetEl.dataset && targetEl.dataset.virtualIndex !== undefined) {
-            const tappedVirtualIdx = parseInt(targetEl.dataset.virtualIndex, 10);
-            animateToVirtualIndex(tappedVirtualIdx, true);
+            animateToVirtualIndex(parseInt(targetEl.dataset.virtualIndex, 10), true);
             return;
           }
         }
-        if (Math.abs(velocity) > 1.8) {
-          startInertia(velocity);
-        } else {
-          snapToNearest();
-        }
+        if (Math.abs(velocity) > 1.8) startInertia(velocity);
+        else snapToNearest();
       });
 
       viewport.addEventListener('mousedown', (e) => {
@@ -1245,15 +1198,11 @@
         if (!isDragging) return;
         isDragging = false;
         if (Math.abs(e.clientY - startY) < 5 && e.target.dataset && e.target.dataset.virtualIndex !== undefined) {
-          const tappedVirtualIdx = parseInt(e.target.dataset.virtualIndex, 10);
-          animateToVirtualIndex(tappedVirtualIdx, true);
+          animateToVirtualIndex(parseInt(e.target.dataset.virtualIndex, 10), true);
           return;
         }
-        if (Math.abs(velocity) > 1.8) {
-          startInertia(velocity);
-        } else {
-          snapToNearest();
-        }
+        if (Math.abs(velocity) > 1.8) startInertia(velocity);
+        else snapToNearest();
       });
 
       let wheelSnapTimer = null;
@@ -1270,11 +1219,9 @@
           const targetMod = ((parseInt(valStr, 10) || 0) % maxCount + maxCount) % maxCount;
           const currentVirtualIdx = Math.round(-currentOffset / ITEM_HEIGHT);
           const currentMod = ((currentVirtualIdx % maxCount) + maxCount) % maxCount;
-
           let diff = targetMod - currentMod;
           if (diff > maxCount / 2) diff -= maxCount;
           if (diff < -maxCount / 2) diff += maxCount;
-
           if (animate) {
             animateToVirtualIndex(currentVirtualIdx + diff, true);
           } else {
@@ -1357,7 +1304,6 @@
       }
     }
 
-    // ★いずれかのモーダルが開いているか判定（裏側同期時に画面リセットを防ぐため）
     function isAnyBlockingModalOpen() {
       const modalIds = ['arrival-modal', 'gas-modal', 'history-modal', 'admin-car-modal'];
       return modalIds.some((id) => {
@@ -1730,7 +1676,6 @@
       saveScheduleCacheToLocal();
       renderStoreList();
 
-      // ★送信ボタンを押した瞬間（await fetchより前）に保護登録し、進行中の古いGET結果を無効化
       window.__lastArrivalSubmitAt = Date.now();
       window.__recentSubmittedLogs = window.__recentSubmittedLogs || [];
       window.__recentSubmittedLogs = window.__recentSubmittedLogs.filter(
@@ -1768,7 +1713,6 @@
       }
     }
 
-    // ④ ローカルキャッシュ保存＆即座復元（体感読込み速度を0.01秒に高速化）
     function getScheduleCacheKey() {
       return `store_schedule_cache_${excelCarIndex}_${getFormattedDeliveryDateKey()}`;
     }
@@ -1811,7 +1755,6 @@
         return;
       }
 
-      // 同時多重リクエストの防止（4.5秒以上経過したロックは強制解除して自動同期停止を防ぐ）
       if (isFetchingSheetData && silent) {
         if (Date.now() - fetchingStartedAt < 4500) {
           return;
@@ -1820,10 +1763,8 @@
       }
       isFetchingSheetData = true;
       fetchingStartedAt = Date.now();
-      const thisFetchStartedAt = fetchingStartedAt;
       lastFetchTimestamp = Date.now();
 
-      // ④ 手動更新(!silent)の時だけ端末キャッシュから即時描画し、自動同期(silent)ではキャッシュ巻き戻しをしない
       const hasCached = !silent ? restoreScheduleCacheFromLocal() : false;
       if (hasCached && !isAnyBlockingModalOpen()) {
         renderStoreList();
@@ -1930,5 +1871,464 @@
       }
     }
 
-    // ★クールダウン付きスマート裏側同期（タッチ・画面復帰用）
-// ... existing code ... -->
+    function updateChatBadgeAndUrgentOverlay(dispatchMemo) {
+      const unconfirmedOfficeMsgs = (chatMessagesList || []).filter(
+        (m) => m.sender === 'office' && !m.confirmed
+      );
+      const unreadCount = unconfirmedOfficeMsgs.length;
+      const badgeEl = document.getElementById('chat-unread-count');
+      if (badgeEl) badgeEl.textContent = String(unreadCount);
+
+      let hasNewIncoming = false;
+      unconfirmedOfficeMsgs.forEach((m) => {
+        if (m.id && !knownOfficeMessageIds.has(m.id)) {
+          knownOfficeMessageIds.add(m.id);
+          if (hasInitializedMessageIds) hasNewIncoming = true;
+        }
+      });
+      hasInitializedMessageIds = true;
+
+      if (hasNewIncoming && unreadCount > lastKnownUnreadCount) {
+        triggerDispatchMemoAlertSound();
+      }
+      lastKnownUnreadCount = unreadCount;
+
+      const overlay = document.getElementById('urgent-message-overlay');
+      const targetMemo = dispatchMemo || (unconfirmedOfficeMsgs.length > 0
+        ? {
+            memoId: unconfirmedOfficeMsgs[unconfirmedOfficeMsgs.length - 1].id,
+            message: unconfirmedOfficeMsgs[unconfirmedOfficeMsgs.length - 1].text,
+            sentAt: unconfirmedOfficeMsgs[unconfirmedOfficeMsgs.length - 1].time
+          }
+        : null);
+
+      activeDispatchMemo = targetMemo;
+
+      if (targetMemo && overlay) {
+        document.getElementById('urgent-message-body').textContent = targetMemo.message || targetMemo.text || '';
+        document.getElementById('urgent-sent-time').textContent = `${targetMemo.sentAt || '--:--'} 受信`;
+        const countBadge = document.getElementById('urgent-count-badge');
+        if (unreadCount > 1) {
+          countBadge.textContent = `残り ${unreadCount}件`;
+          countBadge.classList.remove('hidden');
+        } else {
+          countBadge.classList.add('hidden');
+        }
+        overlay.classList.remove('hidden');
+        overlay.classList.add('flex');
+      } else if (overlay) {
+        overlay.classList.add('hidden');
+        overlay.classList.remove('flex');
+      }
+
+      const chatScreen = document.getElementById('chat-sub-screen');
+      if (chatScreen && !chatScreen.classList.contains('hidden')) {
+        renderChatMessages();
+      }
+    }
+
+    async function confirmActiveDispatchMemo() {
+      if (!activeDispatchMemo) return;
+      playUrgentConfirmTone();
+      const targetId = activeDispatchMemo.memoId || activeDispatchMemo.id;
+      chatMessagesList = chatMessagesList.map((m) =>
+        (m.sender === 'office' && (!targetId || m.id === targetId)) ? { ...m, confirmed: true } : m
+      );
+      updateChatBadgeAndUrgentOverlay(null);
+
+      if (gasWebAppUrl) {
+        try {
+          await fetch(gasWebAppUrl, {
+            method: 'POST',
+            mode: 'no-cors',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({
+              action: 'confirmMemo',
+              excelCarIndex: excelCarIndex,
+              memoId: targetId
+            })
+          });
+        } catch (e) {}
+      }
+    }
+
+    function renderChatMessages() {
+      const container = document.getElementById('chat-messages-container');
+      if (!container) return;
+      container.innerHTML = '';
+
+      if (!chatMessagesList || chatMessagesList.length === 0) {
+        container.innerHTML = '<div class="text-center text-xs font-extrabold text-slate-600/80 py-10">事務所とのメッセージ履歴はありません</div>';
+        return;
+      }
+
+      chatMessagesList.forEach((m) => {
+        const isDriver = (m.sender === 'driver');
+        const row = document.createElement('div');
+        row.className = isDriver ? 'flex justify-end items-end gap-1.5' : 'flex justify-start items-end gap-1.5';
+
+        const bubble = document.createElement('div');
+        bubble.className = isDriver
+          ? 'line-bubble-driver max-w-[78%] bg-blue-600 text-white px-4 py-2.5 text-sm font-bold shadow-xs break-words whitespace-pre-wrap'
+          : 'line-bubble-office max-w-[78%] bg-white text-slate-900 px-4 py-2.5 text-sm font-bold shadow-xs break-words whitespace-pre-wrap';
+        bubble.textContent = m.text || '';
+        if (m.imageData) {
+          const img = document.createElement('img');
+          img.src = m.imageData;
+          img.className = 'mt-1.5 rounded-xl max-h-48 w-auto object-cover';
+          bubble.appendChild(img);
+        }
+
+        const timeEl = document.createElement('span');
+        timeEl.className = 'text-[10px] font-bold text-slate-700/80 tabular-nums shrink-0';
+        timeEl.textContent = m.time || '';
+
+        if (isDriver) {
+          row.appendChild(timeEl);
+          row.appendChild(bubble);
+        } else {
+          row.appendChild(bubble);
+          row.appendChild(timeEl);
+        }
+        container.appendChild(row);
+      });
+
+      container.scrollTop = container.scrollHeight;
+    }
+
+    async function sendDriverChatMessage() {
+      const inputEl = document.getElementById('chat-message-input');
+      const text = (inputEl ? inputEl.value : '').trim();
+      if (!text && !pendingChatImageBase64) return;
+
+      triggerSendWhooshTone();
+      const now = new Date();
+      const sentAt = `${pad2(now.getHours())}:${pad2(now.getMinutes())}`;
+      const newMsg = {
+        id: 'DRV_LOCAL_' + Date.now(),
+        sender: 'driver',
+        text: text,
+        time: sentAt,
+        confirmed: true,
+        imageData: pendingChatImageBase64
+      };
+      chatMessagesList.push(newMsg);
+      if (inputEl) inputEl.value = '';
+      const imgToSend = pendingChatImageBase64;
+      pendingChatImageBase64 = '';
+      const previewBar = document.getElementById('chat-photo-preview-bar');
+      if (previewBar) previewBar.classList.add('hidden');
+
+      renderChatMessages();
+
+      if (gasWebAppUrl) {
+        try {
+          await fetch(gasWebAppUrl, {
+            method: 'POST',
+            mode: 'no-cors',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({
+              action: 'sendDriverChat',
+              excelCarIndex: excelCarIndex,
+              message: text,
+              imageData: imgToSend,
+              sentAt: sentAt
+            })
+          });
+        } catch (e) {}
+      }
+    }
+
+    function setupQrGenerator() {
+      const selectEl = document.getElementById('qr-car-select');
+      if (!selectEl) return;
+      selectEl.innerHTML = '';
+      for (let c = 0; c <= 34; c++) {
+        const opt = document.createElement('option');
+        opt.value = String(c);
+        opt.textContent = `${c}号車`;
+        if (c === excelCarIndex) opt.selected = true;
+        selectEl.appendChild(opt);
+      }
+
+      const genBtn = document.getElementById('generate-qr-btn');
+      if (genBtn) {
+        genBtn.addEventListener('click', () => {
+          const targetCar = selectEl.value;
+          const baseUrl = window.location.href.split('?')[0];
+          const params = new URLSearchParams();
+          params.set('car', targetCar);
+          if (gasWebAppUrl) params.set('gas', gasWebAppUrl);
+          if (officePhoneNumber) params.set('tel', officePhoneNumber);
+          const inviteUrl = `${baseUrl}?${params.toString()}`;
+
+          document.getElementById('qr-target-label').textContent = `${targetCar}号車 専用QRコード`;
+          document.getElementById('qr-url-text').textContent = inviteUrl;
+          const canvasBox = document.getElementById('qr-code-canvas');
+          canvasBox.innerHTML = '';
+          if (typeof QRCode !== 'undefined') {
+            new QRCode(canvasBox, { text: inviteUrl, width: 168, height: 168 });
+          }
+          document.getElementById('qr-preview-box').classList.remove('hidden');
+        });
+      }
+
+      const copyBtn = document.getElementById('copy-invite-url-btn');
+      if (copyBtn) {
+        copyBtn.addEventListener('click', () => {
+          const urlStr = document.getElementById('qr-url-text').textContent;
+          const ta = document.createElement('textarea');
+          ta.value = urlStr;
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          document.body.removeChild(ta);
+          showToast('📋 配布用URLをコピーしました');
+        });
+      }
+    }
+
+    function setupAdminCarSwitcher() {
+      const btn = document.getElementById('admin-car-switcher-btn');
+      const modal = document.getElementById('admin-car-modal');
+      const grid = document.getElementById('admin-car-grid');
+      if (!btn || !modal || !grid) return;
+
+      if (isAdminMode) {
+        btn.classList.remove('hidden');
+        btn.classList.add('inline-flex');
+        document.getElementById('admin-car-btn-label').textContent = `${excelCarIndex}号車`;
+      }
+
+      grid.innerHTML = '';
+      for (let c = 0; c <= 34; c++) {
+        const item = document.createElement('button');
+        item.type = 'button';
+        item.className = 'py-2.5 rounded-xl bg-slate-100 hover:bg-blue-600 hover:text-white text-slate-900 font-black text-xs transition';
+        item.textContent = `${c}号車`;
+        item.addEventListener('click', () => {
+          excelCarIndex = c;
+          localStorage.setItem('store_arrival_car_index', String(c));
+          document.getElementById('admin-car-btn-label').textContent = `${c}号車`;
+          modal.classList.add('hidden');
+          modal.classList.remove('flex');
+          course1Stores = [];
+          course2Stores = [];
+          arrivalLogs = [];
+          renderStoreList();
+          fetchSheetData(false);
+        });
+        grid.appendChild(item);
+      }
+
+      btn.addEventListener('click', () => {
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      });
+      document.getElementById('close-admin-car-modal-btn').addEventListener('click', () => {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      });
+    }
+
+    function updateClock() {
+      const now = new Date();
+      const el = document.getElementById('clock-display');
+      if (el) el.textContent = `${pad2(now.getHours())}:${pad2(now.getMinutes())}`;
+    }
+
+    function bindAllAppEvents() {
+      const goBtn = document.getElementById('onboarding-go-started-btn');
+      if (goBtn) {
+        goBtn.addEventListener('click', () => {
+          unlockAudioOnFirstGesture();
+          triggerWaterDropTap();
+          dismissOnboardingScreen();
+        });
+      }
+
+      document.body.addEventListener('touchstart', unlockAudioOnFirstGesture, { passive: true });
+      document.body.addEventListener('click', unlockAudioOnFirstGesture, { passive: true });
+
+      document.getElementById('tab-course-1').addEventListener('click', () => {
+        triggerWaterDropTap();
+        activeCourseType = '1';
+        renderStoreList();
+      });
+
+      document.getElementById('tab-course-2').addEventListener('click', () => {
+        if (isSingleCourseCar) return;
+        triggerWaterDropTap();
+        activeCourseType = '2';
+        renderStoreList();
+      });
+
+      document.getElementById('prev-day-btn').addEventListener('click', () => {
+        triggerWaterDropTap();
+        deliveryDate.setDate(deliveryDate.getDate() - 1);
+        course1Stores = [];
+        course2Stores = [];
+        arrivalLogs = [];
+        renderStoreList();
+        fetchSheetData(false);
+      });
+
+      document.getElementById('next-day-btn').addEventListener('click', () => {
+        if (isAtOrAfterCurrentDeliveryDate()) return;
+        triggerWaterDropTap();
+        deliveryDate.setDate(deliveryDate.getDate() + 1);
+        course1Stores = [];
+        course2Stores = [];
+        arrivalLogs = [];
+        renderStoreList();
+        fetchSheetData(false);
+      });
+
+      let lastReloadTapAt = 0;
+      document.getElementById('reload-sheet-btn').addEventListener('click', () => {
+        triggerWaterDropTap();
+        const now = Date.now();
+        if (now - lastReloadTapAt < 650) {
+          try { sessionStorage.setItem('store_arrival_reloading', '1'); } catch (e) {}
+          const u = new URL(window.location.href);
+          u.searchParams.set('reloading', '1');
+          window.location.href = u.toString();
+          return;
+        }
+        lastReloadTapAt = now;
+        isManualReloading = true;
+        fetchSheetData(false);
+      });
+
+      document.getElementById('open-gas-modal-btn').addEventListener('click', () => {
+        triggerWaterDropTap();
+        document.getElementById('gas-url-input').value = gasWebAppUrl || '';
+        document.getElementById('office-phone-input').value = officePhoneNumber || '';
+        const m = document.getElementById('gas-modal');
+        m.classList.remove('hidden');
+        m.classList.add('flex');
+      });
+
+      document.getElementById('close-gas-modal-btn').addEventListener('click', () => {
+        const m = document.getElementById('gas-modal');
+        m.classList.add('hidden');
+        m.classList.remove('flex');
+      });
+
+      document.getElementById('save-gas-url-btn').addEventListener('click', () => {
+        triggerWaterDropTap();
+        const newUrl = document.getElementById('gas-url-input').value.trim();
+        const newPhone = document.getElementById('office-phone-input').value.trim();
+        gasWebAppUrl = newUrl;
+        officePhoneNumber = newPhone;
+        localStorage.setItem('store_arrival_gas_url', newUrl);
+        localStorage.setItem('store_arrival_office_phone', newPhone);
+        updateOfficeCallLink();
+        const m = document.getElementById('gas-modal');
+        m.classList.add('hidden');
+        m.classList.remove('flex');
+        fetchSheetData(false);
+      });
+
+      document.getElementById('close-arrival-modal-btn').addEventListener('click', closeArrivalModal);
+      document.getElementById('set-now-btn').addEventListener('click', () => {
+        triggerWaterDropTap();
+        const now = new Date();
+        if (hourWheelController) hourWheelController.setValue(now.getHours(), true);
+        if (minuteWheelController) minuteWheelController.setValue(now.getMinutes(), true);
+      });
+
+      document.getElementById('submit-arrival-btn').addEventListener('click', () => handleRecordSubmission('time'));
+      document.getElementById('submit-holiday-btn').addEventListener('click', () => handleRecordSubmission('holiday'));
+      document.getElementById('submit-extra-btn').addEventListener('click', () => handleRecordSubmission('extra'));
+
+      document.getElementById('open-history-btn').addEventListener('click', () => {
+        triggerWaterDropTap();
+        renderHistoryList();
+        const m = document.getElementById('history-modal');
+        m.classList.remove('hidden');
+        m.classList.add('flex');
+      });
+      document.getElementById('close-history-modal-btn').addEventListener('click', () => {
+        const m = document.getElementById('history-modal');
+        m.classList.add('hidden');
+        m.classList.remove('flex');
+      });
+
+      document.getElementById('open-chat-screen-btn').addEventListener('click', () => {
+        triggerWaterDropTap();
+        document.getElementById('chat-header-title').textContent = `事務所連絡（${excelCarIndex}号車）`;
+        renderChatMessages();
+        const s = document.getElementById('chat-sub-screen');
+        s.classList.remove('hidden');
+        s.classList.add('flex');
+      });
+
+      document.getElementById('close-chat-screen-btn').addEventListener('click', () => {
+        triggerWaterDropTap();
+        const s = document.getElementById('chat-sub-screen');
+        s.classList.add('hidden');
+        s.classList.remove('flex');
+      });
+
+      document.getElementById('chat-send-btn').addEventListener('click', sendDriverChatMessage);
+      document.getElementById('chat-message-input').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          sendDriverChatMessage();
+        }
+      });
+
+      document.getElementById('chat-camera-btn').addEventListener('click', () => {
+        document.getElementById('chat-camera-input').click();
+      });
+      document.getElementById('chat-camera-input').addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          pendingChatImageBase64 = String(reader.result || '');
+          document.getElementById('chat-photo-thumb').src = pendingChatImageBase64;
+          document.getElementById('chat-photo-preview-bar').classList.remove('hidden');
+        };
+        reader.readAsDataURL(file);
+      });
+      document.getElementById('chat-remove-photo-btn').addEventListener('click', () => {
+        pendingChatImageBase64 = '';
+        document.getElementById('chat-photo-preview-bar').classList.add('hidden');
+      });
+
+      document.getElementById('urgent-confirm-btn').addEventListener('click', confirmActiveDispatchMemo);
+      document.getElementById('urgent-open-chat-btn').addEventListener('click', async () => {
+        await confirmActiveDispatchMemo();
+        document.getElementById('chat-header-title').textContent = `事務所連絡（${excelCarIndex}号車）`;
+        renderChatMessages();
+        const s = document.getElementById('chat-sub-screen');
+        s.classList.remove('hidden');
+        s.classList.add('flex');
+      });
+
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible' && gasWebAppUrl && Date.now() - lastFetchTimestamp > 3000) {
+          fetchSheetData(true);
+        }
+      });
+    }
+
+    initTimeSelectOptions();
+    setupQrGenerator();
+    setupAdminCarSwitcher();
+    updateOfficeCallLink();
+    updateClock();
+    setInterval(updateClock, 10000);
+    bindAllAppEvents();
+    renderStoreList();
+    fetchSheetData(false);
+    autoPollTimerId = setInterval(() => {
+      if (gasWebAppUrl && document.visibilityState === 'visible') {
+        fetchSheetData(true);
+      }
+    }, 5000);
+  </script>
+</body>
+</html>
