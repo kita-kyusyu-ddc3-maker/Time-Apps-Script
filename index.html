@@ -2914,6 +2914,7 @@
         screen.classList.remove('flex');
         screen.style.height = '';
         screen.style.top = '';
+        document.body.style.overflow = '';
       }
 
       window.addEventListener('popstate', () => {
@@ -2930,6 +2931,7 @@
         const screen = document.getElementById('chat-sub-screen');
         screen.classList.remove('hidden');
         screen.classList.add('flex');
+        document.body.style.overflow = 'hidden';
         syncChatViewportHeight();
         if (!isChatHistoryPushed) {
           try {
@@ -3101,20 +3103,9 @@
         const screen = document.getElementById('chat-sub-screen');
         const container = document.getElementById('chat-messages-container');
         if (!screen || screen.classList.contains('hidden')) return;
-        const fullH = window.innerHeight || document.documentElement.clientHeight;
         if (window.visualViewport) {
-          const vvH = window.visualViewport.height;
-          const kbHeight = Math.max(0, fullH - vvH);
-          // キーボード表示時は薄いブルーのメッセージ領域が半分以上残るよう高さを制御（上部黒帯は固定維持）
-          if (kbHeight > 80) {
-            const minBlueHalfH = Math.floor(fullH * 0.5);
-            const targetScreenH = Math.max(vvH, minBlueHalfH + 72);
-            screen.style.height = `${Math.min(fullH, targetScreenH)}px`;
-            screen.style.top = '0px';
-          } else {
-            screen.style.height = `${vvH}px`;
-            screen.style.top = `${window.visualViewport.offsetTop}px`;
-          }
+          screen.style.height = `${window.visualViewport.height}px`;
+          screen.style.top = `${window.visualViewport.offsetTop}px`;
         }
         if (container) container.scrollTop = container.scrollHeight;
       }
@@ -3125,6 +3116,9 @@
       document.getElementById('chat-message-input').addEventListener('focus', () => {
         setTimeout(syncChatViewportHeight, 120);
         setTimeout(syncChatViewportHeight, 350);
+      });
+      document.getElementById('chat-message-input').addEventListener('blur', () => {
+        setTimeout(syncChatViewportHeight, 120);
       });
       document.getElementById('chat-message-input').addEventListener('blur', () => {
         const screen = document.getElementById('chat-sub-screen');
