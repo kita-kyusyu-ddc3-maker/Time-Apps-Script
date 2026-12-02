@@ -2914,7 +2914,6 @@
         screen.classList.remove('flex');
         screen.style.height = '';
         screen.style.top = '';
-        document.body.style.overflow = '';
       }
 
       window.addEventListener('popstate', () => {
@@ -2931,7 +2930,6 @@
         const screen = document.getElementById('chat-sub-screen');
         screen.classList.remove('hidden');
         screen.classList.add('flex');
-        document.body.style.overflow = 'hidden';
         syncChatViewportHeight();
         if (!isChatHistoryPushed) {
           try {
@@ -3101,12 +3099,12 @@
 
       function syncChatViewportHeight() {
         const screen = document.getElementById('chat-sub-screen');
-        const container = document.getElementById('chat-messages-container');
         if (!screen || screen.classList.contains('hidden')) return;
         if (window.visualViewport) {
           screen.style.height = `${window.visualViewport.height}px`;
           screen.style.top = `${window.visualViewport.offsetTop}px`;
         }
+        const container = document.getElementById('chat-messages-container');
         if (container) container.scrollTop = container.scrollHeight;
       }
       if (window.visualViewport) {
@@ -3116,9 +3114,6 @@
       document.getElementById('chat-message-input').addEventListener('focus', () => {
         setTimeout(syncChatViewportHeight, 120);
         setTimeout(syncChatViewportHeight, 350);
-      });
-      document.getElementById('chat-message-input').addEventListener('blur', () => {
-        setTimeout(syncChatViewportHeight, 120);
       });
       document.getElementById('chat-message-input').addEventListener('blur', () => {
         const screen = document.getElementById('chat-sub-screen');
