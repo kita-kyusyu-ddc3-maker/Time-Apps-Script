@@ -559,21 +559,21 @@
     <!-- 赤い緊急メッセージ強制ポップアップ -->
     <div id="urgent-message-overlay" class="fixed inset-0 z-50 max-w-md mx-auto bg-slate-950/70 backdrop-blur-xs hidden items-center justify-center p-5">
       <div id="urgent-message-card" class="urgent-card-enter w-full bg-white rounded-[2rem] overflow-hidden shadow-[0_24px_60px_rgba(15,23,42,0.55)] border-4 border-rose-600">
-        <div class="bg-gradient-to-r from-rose-600 via-red-600 to-rose-700 px-5 py-4 text-white flex items-center justify-between">
-          <div class="flex items-center gap-3">
-            <div class="w-11 h-11 rounded-2xl bg-white/20 border border-white/30 flex items-center justify-center shrink-0">
-              <svg class="w-6 h-6 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+        <div class="bg-gradient-to-r from-rose-600 via-red-600 to-rose-700 px-4 py-4 text-white flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-10 h-10 rounded-2xl bg-white/20 border border-white/30 flex items-center justify-center shrink-0">
+              <svg class="w-5 h-5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
                 <line x1="12" y1="9" x2="12" y2="13"/>
                 <line x1="12" y1="17" x2="12.01" y2="17"/>
               </svg>
             </div>
-            <div>
-              <div class="text-[11px] font-black tracking-widest uppercase text-rose-100">URGENT DISPATCH</div>
-              <div class="text-lg font-black leading-tight tracking-tight">事務所から連絡です。</div>
+            <div class="min-w-0">
+              <div class="text-[10px] font-black tracking-widest uppercase text-rose-100 whitespace-nowrap">URGENT DISPATCH</div>
+              <div class="text-[15px] sm:text-lg font-black leading-tight tracking-tight whitespace-nowrap">事務所から連絡です。</div>
             </div>
           </div>
-          <span id="urgent-count-badge" class="hidden px-2.5 py-1 rounded-full bg-white text-rose-700 text-xs font-black tabular-nums shadow-xs">
+          <span id="urgent-count-badge" class="hidden px-2.5 py-1 rounded-full bg-white text-rose-700 text-xs font-black tabular-nums shadow-xs whitespace-nowrap shrink-0">
             残り 1件
           </span>
         </div>
