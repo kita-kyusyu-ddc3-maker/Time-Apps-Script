@@ -2418,7 +2418,9 @@
         datePillWrap.className = 'flex justify-center my-1';
         const datePill = document.createElement('span');
         datePill.className = 'px-3.5 py-1 rounded-full bg-slate-900/35 text-white text-xs font-extrabold tracking-wide backdrop-blur-xs';
-        datePill.textContent = getFormattedDeliveryDateWithDay();
+        const liveToday = getInitialDeliveryDate();
+        const liveDays = ['日', '月', '火', '水', '木', '金', '土'];
+        datePill.textContent = `${liveToday.getMonth() + 1}/${liveToday.getDate()}(${liveDays[liveToday.getDay()]})`;
         datePillWrap.appendChild(datePill);
         container.appendChild(datePillWrap);
 
