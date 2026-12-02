@@ -1918,13 +1918,22 @@
           const incomingChats = data.chatMessages || data.messages || data.chatList || data.officeMessages;
           if (Array.isArray(incomingChats)) {
             const confirmedIds = JSON.parse(localStorage.getItem('store_confirmed_chat_ids') || '[]');
-            chatMessagesList = incomingChats.map((m) => {
+            const serverMapped = incomingChats.map((m) => {
               const mId = String(m.id || '');
               if (mId && confirmedIds.includes(mId)) {
                 return { ...m, confirmed: true };
               }
               return m;
             });
+            // 直近30秒以内にローカル送信したメッセージがサーバー反映前でも消えないよう保持
+            const nowMs = Date.now();
+            const pendingLocalMsgs = (Array.isArray(chatMessagesList) ? chatMessagesList : []).filter((localM) => {
+              if (!String(localM.id || '').startsWith('DRV_LOCAL_')) return false;
+              const sentTs = Number(String(localM.id).replace('DRV_LOCAL_', '')) || 0;
+              if (nowMs - sentTs > 30000) return false;
+              return !serverMapped.some((sm) => !isMessageFromOffice(sm) && sm.text === localM.text && sm.time === localM.time);
+            });
+            chatMessagesList = serverMapped.concat(pendingLocalMsgs);
           }
 
           saveScheduleCacheToLocal();
@@ -2979,9 +2988,12 @@
       });
 
       async function sendDriverChatMessage() {
+        if (window.__isSendingChatLock) return;
         const inputEl = document.getElementById('chat-message-input');
         const text = inputEl.value.trim();
         if (!text && !pendingChatImageBase64) return;
+        window.__isSendingChatLock = true;
+        setTimeout(() => { window.__isSendingChatLock = false; }, 450);
         triggerSendWhooshTone();
         const now = new Date();
         const timeStr = `${pad2(now.getHours())}:${pad2(now.getMinutes())}`;
@@ -3022,7 +3034,15 @@
         }
       }
 
-      document.getElementById('chat-send-btn').addEventListener('click', sendDriverChatMessage);
+      const chatSendBtnEl = document.getElementById('chat-send-btn');
+      chatSendBtnEl.addEventListener('touchend', (e) => {
+        e.preventDefault();
+        sendDriverChatMessage();
+      });
+      chatSendBtnEl.addEventListener('click', (e) => {
+        e.preventDefault();
+        sendDriverChatMessage();
+      });
       document.getElementById('chat-message-input').addEventListener('keydown', (e) => {
         if (e.key === 'Enter' && !e.isComposing) {
           e.preventDefault();
@@ -3079,12 +3099,23 @@
 
       function syncChatViewportHeight() {
         const screen = document.getElementById('chat-sub-screen');
-        if (!screen || screen.classList.contains('hidden')) return;
-        if (window.visualViewport) {
-          screen.style.height = `${window.visualViewport.height}px`;
-          screen.style.top = `${window.visualViewport.offsetTop}px`;
-        }
         const container = document.getElementById('chat-messages-container');
+        if (!screen || screen.classList.contains('hidden')) return;
+        const fullH = window.innerHeight || document.documentElement.clientHeight;
+        if (window.visualViewport) {
+          const vvH = window.visualViewport.height;
+          const kbHeight = Math.max(0, fullH - vvH);
+          // キーボード表示時は薄いブルーのメッセージ領域が半分以上残るよう高さを制御（上部黒帯は固定維持）
+          if (kbHeight > 80) {
+            const minBlueHalfH = Math.floor(fullH * 0.5);
+            const targetScreenH = Math.max(vvH, minBlueHalfH + 72);
+            screen.style.height = `${Math.min(fullH, targetScreenH)}px`;
+            screen.style.top = '0px';
+          } else {
+            screen.style.height = `${vvH}px`;
+            screen.style.top = `${window.visualViewport.offsetTop}px`;
+          }
+        }
         if (container) container.scrollTop = container.scrollHeight;
       }
       if (window.visualViewport) {
