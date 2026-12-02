@@ -581,7 +581,7 @@
             </div>
             <div>
               <div class="text-[11px] font-black tracking-widest uppercase text-rose-100">URGENT DISPATCH</div>
-              <div class="text-lg font-black leading-tight tracking-tight">事務所から緊急連絡</div>
+              <div class="text-lg font-black leading-tight tracking-tight">事務所から連絡</div>
             </div>
           </div>
           <span id="urgent-count-badge" class="hidden px-2.5 py-1 rounded-full bg-white text-rose-700 text-xs font-black tabular-nums shadow-xs">
@@ -603,9 +603,13 @@
           </div>
 
           <div class="bg-amber-50 border border-amber-300/90 rounded-2xl px-3.5 py-2.5 flex items-start gap-2.5">
-            <span class="text-base leading-none mt-0.5 shrink-0">💬</span>
+            <svg class="w-4 h-4 text-amber-800 shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+              <line x1="8" y1="9" x2="16" y2="9"/>
+              <line x1="8" y1="13" x2="13" y2="13"/>
+            </svg>
             <p class="text-[12px] leading-[1.5] font-extrabold text-amber-950">
-              通話での連絡が出来ない場合は下の<span class="underline decoration-amber-600 decoration-2">「メッセージ画面を見る」</span>から返信して下さい。
+              通話での連絡が出来ない場合は下の<span class="underline decoration-amber-600 decoration-2 whitespace-nowrap">「メッセージ」</span>から返信して下さい。
             </p>
           </div>
 
@@ -621,11 +625,13 @@
               <span>OK（確認しました）</span>
             </button>
 
-            <button type="button" id="urgent-open-chat-btn" class="w-full py-3.5 px-4 rounded-2xl bg-blue-600 hover:bg-blue-700 active:scale-[0.98] text-white font-black text-sm tracking-wide shadow-[0_6px_18px_rgba(37,99,235,0.28)] flex items-center justify-center gap-2 transition cursor-pointer">
-              <svg class="w-5 h-5 text-white shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <button type="button" id="urgent-open-chat-btn" class="w-full py-4 px-5 rounded-2xl bg-blue-500 hover:bg-blue-600 active:scale-[0.98] text-white font-black text-lg tracking-wide flex items-center justify-center gap-2.5 transition cursor-pointer">
+              <svg class="w-6 h-6 text-white shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+                <line x1="8" y1="9" x2="16" y2="9"/>
+                <line x1="8" y1="13" x2="13" y2="13"/>
               </svg>
-              <span>メッセージ画面を見る（返信はこちら）</span>
+              <span>メッセージで返信</span>
             </button>
           </div>
         </div>
@@ -3150,6 +3156,32 @@
         isFetchingSheetData = false;
         triggerSmartBackgroundSync(500);
       });
+
+      // エディタのPreview画面でのみメッセージカードを確認できるよう自動表示（実機では動作しません）
+      try {
+        if (window.self !== window.top && !gasWebAppUrl) {
+          document.documentElement.classList.add('is-onboarding-dismissed');
+          const ob = document.getElementById('onboarding-overlay');
+          if (ob) ob.classList.add('hidden');
+          chatMessagesList = [
+            {
+              id: 'PREVIEW_SAMPLE_1',
+              sender: 'office',
+              text: '至急、事務所へ電話してください。',
+              time: '17:30',
+              confirmed: false
+            },
+            {
+              id: 'PREVIEW_SAMPLE_2',
+              sender: 'office',
+              text: '2便の出発時間を確認してください。',
+              time: '17:32',
+              confirmed: false
+            }
+          ];
+          updateChatUnreadBadge();
+        }
+      } catch (e) {}
     });
   </script>
 </body>
