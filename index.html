@@ -168,6 +168,34 @@
     html.is-onboarding-dismissed #onboarding-overlay {
       display: none !important;
     }
+    @keyframes popInBounce {
+      0% {
+        opacity: 0;
+        transform: scale(0.84) translateY(18px);
+      }
+      70% {
+        opacity: 1;
+        transform: scale(1.02) translateY(-2px);
+      }
+      100% {
+        opacity: 1;
+        transform: scale(1) translateY(0);
+      }
+    }
+    @keyframes pulseRing {
+      0%, 100% {
+        box-shadow: 0 0 0 0 rgba(225, 29, 72, 0.45);
+      }
+      50% {
+        box-shadow: 0 0 0 12px rgba(225, 29, 72, 0);
+      }
+    }
+    .urgent-card-enter {
+      animation: popInBounce 0.36s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    .urgent-icon-pulse {
+      animation: pulseRing 1.8s infinite;
+    }
     ::-webkit-scrollbar {
       width: 0px;
       background: transparent;
@@ -535,6 +563,71 @@
         <div class="grid grid-cols-2 gap-2.5">
           <button type="button" id="cancel-chat-delete-btn" class="py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-black text-sm">キャンセル</button>
           <button type="button" id="confirm-chat-delete-btn" class="py-3 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white font-black text-sm">削除する</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 赤い緊急メッセージ強制ポップアップ -->
+    <div id="urgent-message-overlay" class="fixed inset-0 z-50 max-w-md mx-auto bg-slate-950/70 backdrop-blur-xs hidden items-center justify-center p-5">
+      <div id="urgent-message-card" class="urgent-card-enter w-full bg-white rounded-[2rem] overflow-hidden shadow-[0_24px_60px_rgba(15,23,42,0.55)] border-4 border-rose-600">
+        <div class="bg-gradient-to-r from-rose-600 via-red-600 to-rose-700 px-5 py-4 text-white flex items-center justify-between">
+          <div class="flex items-center gap-3">
+            <div class="w-11 h-11 rounded-2xl bg-white/20 border border-white/30 flex items-center justify-center urgent-icon-pulse shrink-0">
+              <svg class="w-6 h-6 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+                <line x1="12" y1="9" x2="12" y2="13"/>
+                <line x1="12" y1="17" x2="12.01" y2="17"/>
+              </svg>
+            </div>
+            <div>
+              <div class="text-[11px] font-black tracking-widest uppercase text-rose-100">URGENT DISPATCH</div>
+              <div class="text-lg font-black leading-tight tracking-tight">事務所から緊急連絡</div>
+            </div>
+          </div>
+          <span id="urgent-count-badge" class="hidden px-2.5 py-1 rounded-full bg-white text-rose-700 text-xs font-black tabular-nums shadow-xs">
+            残り 1件
+          </span>
+        </div>
+
+        <div class="p-6 space-y-5 bg-white">
+          <div class="flex items-center justify-between text-xs font-extrabold text-slate-500 border-b border-slate-100 pb-2.5">
+            <span class="inline-flex items-center gap-1.5 text-rose-600">
+              <span class="w-2 h-2 rounded-full bg-rose-600 animate-ping"></span>
+              未確認メッセージ
+            </span>
+            <span id="urgent-sent-time" class="tabular-nums bg-slate-100 text-slate-700 px-2.5 py-0.5 rounded-full">--:-- 送信</span>
+          </div>
+
+          <div class="bg-rose-50/85 border-2 border-rose-200 rounded-2xl p-4 min-h-[104px] flex items-center">
+            <p id="urgent-message-body" class="text-[1.2rem] leading-[1.6] font-black text-slate-900 whitespace-pre-wrap break-words w-full"></p>
+          </div>
+
+          <div class="bg-amber-50 border border-amber-300/90 rounded-2xl px-3.5 py-2.5 flex items-start gap-2.5">
+            <span class="text-base leading-none mt-0.5 shrink-0">💬</span>
+            <p class="text-[12px] leading-[1.5] font-extrabold text-amber-950">
+              通話での連絡が出来ない場合は下の<span class="underline decoration-amber-600 decoration-2">「メッセージ画面を見る」</span>から返信して下さい。
+            </p>
+          </div>
+
+          <p class="text-center text-[11px] font-extrabold text-slate-400">
+            ※下のボタンを押すまで店着入力はロックされます
+          </p>
+
+          <div class="space-y-2.5 pt-0.5">
+            <button type="button" id="urgent-confirm-btn" class="w-full py-4 px-5 rounded-2xl bg-gradient-to-b from-rose-600 to-red-700 hover:from-rose-500 hover:to-red-600 active:scale-[0.98] text-white font-black text-lg tracking-wide shadow-[0_10px_25px_rgba(225,29,72,0.38)] flex items-center justify-center gap-2.5 transition cursor-pointer">
+              <svg class="w-6 h-6 text-white shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="20 6 9 17 4 12"/>
+              </svg>
+              <span>OK（確認しました）</span>
+            </button>
+
+            <button type="button" id="urgent-open-chat-btn" class="w-full py-3.5 px-4 rounded-2xl bg-blue-600 hover:bg-blue-700 active:scale-[0.98] text-white font-black text-sm tracking-wide shadow-[0_6px_18px_rgba(37,99,235,0.28)] flex items-center justify-center gap-2 transition cursor-pointer">
+              <svg class="w-5 h-5 text-white shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+              </svg>
+              <span>メッセージ画面を見る（返信はこちら）</span>
+            </button>
+          </div>
         </div>
       </div>
     </div>
@@ -936,6 +1029,38 @@
       } catch (e) {}
     }
 
+    function playUrgentConfirmTone() {
+      try {
+        if (navigator.vibrate) navigator.vibrate([15, 25, 20]);
+        const ctx = getAudioCtx();
+        if (!ctx) return;
+        const play = () => {
+          const now = ctx.currentTime;
+          [
+            { freq: 1046.5, delay: 0, dur: 0.14, peak: 0.18 },
+            { freq: 1567.98, delay: 0.085, dur: 0.28, peak: 0.22 }
+          ].forEach((n) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(n.freq, now + n.delay);
+            gain.gain.setValueAtTime(0.001, now + n.delay);
+            gain.gain.linearRampToValueAtTime(n.peak, now + n.delay + 0.012);
+            gain.gain.exponentialRampToValueAtTime(0.0008, now + n.delay + n.dur);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now + n.delay);
+            osc.stop(now + n.delay + n.dur + 0.02);
+          });
+        };
+        if (ctx.state === 'suspended') {
+          ctx.resume().then(play).catch(() => {});
+        } else {
+          play();
+        }
+      } catch (e) {}
+    }
+
     // ② iPhoneタイマー風 縦型ドラムホイール（前後回転エンドレス無限ループ＋慣性スクロール）
     function createDrumWheel({ viewportId, reelId, hiddenInputId, maxCount, onValueChange }) {
       const viewport = document.getElementById(viewportId);
@@ -1208,10 +1333,10 @@
         previewEl.className = 'py-3 px-4 rounded-2xl bg-amber-100/80 text-amber-900 text-center font-extrabold text-xs tabular-nums transition-colors';
         previewEl.textContent = `定時との差：+${diff}分 遅れ`;
       } else if (diff < 0) {
-        previewEl.className = 'py-3 px-4 rounded-2xl bg-emerald-100/80 text-emerald-900 text-center font-extrabold text-xs tabular-nums transition-colors';
+        previewEl.className = 'py-3 px-4 rounded-2xl bg-emerald-100/75 text-emerald-900 text-center font-extrabold text-xs tabular-nums transition-colors';
         previewEl.textContent = `定時との差：${diff}分 早着（定時内）`;
       } else {
-        previewEl.className = 'py-3 px-4 rounded-2xl bg-emerald-100/80 text-emerald-900 text-center font-extrabold text-xs tabular-nums transition-colors';
+        previewEl.className = 'py-3 px-4 rounded-2xl bg-emerald-100/75 text-emerald-900 text-center font-extrabold text-xs tabular-nums transition-colors';
         previewEl.textContent = '定時との差：±0分（定時ぴったり）';
       }
     }
@@ -2389,7 +2514,142 @@
           badgeEl.classList.remove('animate-bounce');
         }
         lastKnownUnreadCount = unread;
+        renderUrgentOverlay();
       }
+
+      function getUnconfirmedUrgentQueue() {
+        const deletedIds = JSON.parse(localStorage.getItem('store_deleted_chat_ids') || '[]');
+        const confirmedIds = JSON.parse(localStorage.getItem('store_confirmed_chat_ids') || '[]');
+        const queue = [];
+        const seen = new Set();
+        const list = Array.isArray(chatMessagesList) ? chatMessagesList : [];
+
+        list.forEach((m) => {
+          const msgKey = String(m.id || `${m.sender}_${m.time}_${m.text}`);
+          if (deletedIds.includes(msgKey) || seen.has(msgKey)) return;
+          if (isMessageFromOffice(m) && isMessageUnconfirmed(m) && !confirmedIds.includes(msgKey)) {
+            seen.add(msgKey);
+            queue.push({
+              id: m.id || '',
+              key: msgKey,
+              time: m.time ? `${m.time} 送信` : '事務所より',
+              text: m.text || '（添付写真が届いています）',
+              ref: m
+            });
+          }
+        });
+
+        if (activeDispatchMemo && (activeDispatchMemo.message || activeDispatchMemo.text)) {
+          const memoText = activeDispatchMemo.message || activeDispatchMemo.text;
+          const memoKey = String(activeDispatchMemo.memoId || activeDispatchMemo.id || `office_${activeDispatchMemo.sentAt}_${memoText}`);
+          if (!deletedIds.includes(memoKey) && !seen.has(memoKey) && isMessageUnconfirmed(activeDispatchMemo) && !confirmedIds.includes(memoKey)) {
+            seen.add(memoKey);
+            queue.push({
+              id: activeDispatchMemo.memoId || activeDispatchMemo.id || '',
+              key: memoKey,
+              time: activeDispatchMemo.sentAt ? `${activeDispatchMemo.sentAt} 送信` : '事務所より',
+              text: memoText,
+              ref: null
+            });
+          }
+        }
+        return queue;
+      }
+
+      let lastDisplayedUrgentKey = '';
+      function renderUrgentOverlay() {
+        const overlay = document.getElementById('urgent-message-overlay');
+        const card = document.getElementById('urgent-message-card');
+        if (!overlay || !card) return;
+
+        const queue = getUnconfirmedUrgentQueue();
+        if (queue.length === 0) {
+          overlay.classList.add('hidden');
+          overlay.classList.remove('flex');
+          lastDisplayedUrgentKey = '';
+          return;
+        }
+
+        const current = queue[0];
+        document.getElementById('urgent-sent-time').textContent = current.time;
+        document.getElementById('urgent-message-body').textContent = current.text;
+
+        const countBadge = document.getElementById('urgent-count-badge');
+        if (queue.length > 1) {
+          countBadge.textContent = `残り ${queue.length}件`;
+          countBadge.classList.remove('hidden');
+        } else {
+          countBadge.classList.add('hidden');
+        }
+
+        const wasHidden = overlay.classList.contains('hidden');
+        overlay.classList.remove('hidden');
+        overlay.classList.add('flex');
+
+        if (wasHidden || lastDisplayedUrgentKey !== current.key) {
+          lastDisplayedUrgentKey = current.key;
+          card.classList.remove('urgent-card-enter');
+          void card.offsetWidth;
+          card.classList.add('urgent-card-enter');
+        }
+      }
+
+      async function confirmCurrentUrgentMessage(openChatAfter = false) {
+        const queue = getUnconfirmedUrgentQueue();
+        if (queue.length === 0) return;
+
+        playUrgentConfirmTone();
+
+        const targets = openChatAfter ? queue : [queue[0]];
+        const confirmedIds = JSON.parse(localStorage.getItem('store_confirmed_chat_ids') || '[]');
+
+        targets.forEach((item) => {
+          if (item.ref) item.ref.confirmed = true;
+          if (item.key && !confirmedIds.includes(item.key)) confirmedIds.push(item.key);
+          if (item.id && !confirmedIds.includes(String(item.id))) confirmedIds.push(String(item.id));
+          if (activeDispatchMemo && (!item.id || String(activeDispatchMemo.memoId || activeDispatchMemo.id) === String(item.id))) {
+            activeDispatchMemo = null;
+          }
+        });
+        localStorage.setItem('store_confirmed_chat_ids', JSON.stringify(confirmedIds.slice(-100)));
+
+        updateChatUnreadBadge();
+
+        if (openChatAfter) {
+          document.getElementById('open-chat-screen-btn').click();
+        } else if (getUnconfirmedUrgentQueue().length > 0) {
+          showToast('1件確認しました（次の未確認メッセージを表示します）');
+        } else {
+          showToast('事務所へ「確認しました」を送信しました');
+        }
+
+        if (gasWebAppUrl) {
+          for (const item of targets) {
+            try {
+              await fetch(gasWebAppUrl, {
+                method: 'POST',
+                mode: 'no-cors',
+                headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                body: JSON.stringify({
+                  action: 'confirmMemo',
+                  excelCarIndex: excelCarIndex,
+                  memoId: item.id || ''
+                })
+              });
+            } catch (e) {}
+          }
+          setTimeout(() => {
+            fetchSheetData(true);
+          }, 1000);
+        }
+      }
+
+      document.getElementById('urgent-confirm-btn').addEventListener('click', () => {
+        confirmCurrentUrgentMessage(false);
+      });
+      document.getElementById('urgent-open-chat-btn').addEventListener('click', () => {
+        confirmCurrentUrgentMessage(true);
+      });
 
       let chatBtnDebugTimer = null;
       const openChatBtnEl = document.getElementById('open-chat-screen-btn');
@@ -2418,9 +2678,9 @@
         datePillWrap.className = 'flex justify-center my-1';
         const datePill = document.createElement('span');
         datePill.className = 'px-3.5 py-1 rounded-full bg-slate-900/35 text-white text-xs font-extrabold tracking-wide backdrop-blur-xs';
-        const liveToday = getInitialDeliveryDate();
-        const liveDays = ['日', '月', '火', '水', '木', '金', '土'];
-        datePill.textContent = `${liveToday.getMonth() + 1}/${liveToday.getDate()}(${liveDays[liveToday.getDay()]})`;
+        const todayRef = getInitialDeliveryDate();
+        const daysJa = ['日', '月', '火', '水', '木', '金', '土'];
+        datePill.textContent = `${todayRef.getMonth() + 1}/${todayRef.getDate()}(${daysJa[todayRef.getDay()]})`;
         datePillWrap.appendChild(datePill);
         container.appendChild(datePillWrap);
 
