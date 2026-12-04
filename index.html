@@ -1714,7 +1714,7 @@
     }
 
     function getScheduleCacheKey() {
-      return `store_schedule_cache_${excelCarIndex}_${getFormattedDeliveryDateKey()}`;
+      return `store_schedule_cache_v2_${excelCarIndex}_${getFormattedDeliveryDateKey()}`;
     }
 
     function saveScheduleCacheToLocal() {
@@ -1835,7 +1835,8 @@
         }
 
         saveScheduleCacheToLocal();
-        setConnectionBadge('ok', 'GAS接続済');
+        const verTag = data.gasVersion ? ` (${data.gasVersion})` : ' (旧デプロイ)';
+        setConnectionBadge('ok', 'GAS接続済' + verTag);
 
         if (isManualReloading) {
           isManualReloading = false;
