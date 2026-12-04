@@ -7,8 +7,8 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="店着管理" />
   <meta name="theme-color" content="#0f172a" />
-  <link id="app-apple-touch-icon" rel="apple-touch-icon" sizes="180x180" href="./opening-bg.jpg" />
-  <link id="app-favicon" rel="icon" type="image/jpeg" href="./opening-bg.jpg" />
+  <link id="app-apple-touch-icon" rel="apple-touch-icon" sizes="180x180" href="" />
+  <link id="app-favicon" rel="icon" type="image/png" href="" />
   <title>店着管理</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
@@ -196,6 +196,34 @@
           document.documentElement.classList.add('is-onboarding-dismissed');
         }
       } catch (e) {}
+
+      (function () {
+        var img = new Image();
+        img.onload = function () {
+          try {
+            var w = img.naturalWidth || img.width;
+            var h = img.naturalHeight || img.height;
+            if (!w || !h) return;
+            var cropSize = Math.min(w, Math.round(h * 0.56));
+            var sx = Math.round((w - cropSize) / 2);
+            var sy = Math.max(0, Math.round(h * 0.34));
+            if (sy + cropSize > h) sy = Math.max(0, h - cropSize);
+
+            var canvas = document.createElement('canvas');
+            canvas.width = 180;
+            canvas.height = 180;
+            var ctx = canvas.getContext('2d');
+            ctx.drawImage(img, sx, sy, cropSize, cropSize, 0, 0, 180, 180);
+
+            var dataUrl = canvas.toDataURL('image/png');
+            var touchEl = document.getElementById('app-apple-touch-icon');
+            var favEl = document.getElementById('app-favicon');
+            if (touchEl) touchEl.href = dataUrl;
+            if (favEl) favEl.href = dataUrl;
+          } catch (err) {}
+        };
+        img.src = './opening-bg.jpg';
+      })();
     })();
   </script>
 </head>
