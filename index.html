@@ -2044,26 +2044,40 @@
       const selectEl = document.getElementById('qr-car-select');
       if (!selectEl) return;
       selectEl.innerHTML = '';
+
+      const adminOpt = document.createElement('option');
+      adminOpt.value = 'ADMIN';
+      adminOpt.textContent = '★ 運行管理モード（全号車切替）';
+      if (isAdminMode) adminOpt.selected = true;
+      selectEl.appendChild(adminOpt);
+
       for (let c = 0; c <= 34; c++) {
         const opt = document.createElement('option');
         opt.value = String(c);
-        opt.textContent = `${c}号車`;
-        if (c === excelCarIndex) opt.selected = true;
+        opt.textContent = (c === 14)
+          ? `${c}号車（${100 + c}コース専用）`
+          : `${c}号車（${100 + c} / ${200 + c}コース）`;
+        if (!isAdminMode && c === excelCarIndex) opt.selected = true;
         selectEl.appendChild(opt);
       }
 
       const genBtn = document.getElementById('generate-qr-btn');
       if (genBtn) {
         genBtn.addEventListener('click', () => {
-          const targetCar = selectEl.value;
+          const selectedVal = selectEl.value;
+          const isTargetAdmin = (selectedVal === 'ADMIN');
+          const targetCar = isTargetAdmin ? '0' : selectedVal;
           const baseUrl = window.location.href.split('?')[0];
           const params = new URLSearchParams();
           params.set('car', targetCar);
+          if (isTargetAdmin) params.set('admin', '1');
           if (gasWebAppUrl) params.set('gas', gasWebAppUrl);
           if (officePhoneNumber) params.set('tel', officePhoneNumber);
           const inviteUrl = `${baseUrl}?${params.toString()}`;
 
-          document.getElementById('qr-target-label').textContent = `${targetCar}号車 専用QRコード`;
+          document.getElementById('qr-target-label').textContent = isTargetAdmin
+            ? '★ 運行管理モード（全号車切替）専用QRコード'
+            : `${targetCar}号車（${100 + Number(targetCar)} / ${200 + Number(targetCar)}コース）専用QRコード`;
           document.getElementById('qr-url-text').textContent = inviteUrl;
           const canvasBox = document.getElementById('qr-code-canvas');
           canvasBox.innerHTML = '';
