@@ -2151,6 +2151,68 @@
       if (el) el.textContent = `${pad2(now.getHours())}:${pad2(now.getMinutes())}`;
     }
 
+    function generateAppTouchIcon() {
+      try {
+        const size = 180;
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+
+        // 背景グラデーション（ダークネイビー）
+        const grad = ctx.createLinearGradient(0, 0, size, size);
+        grad.addColorStop(0, '#0f172a');
+        grad.addColorStop(1, '#1e293b');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, size, size);
+
+        // アクセントリング
+        ctx.strokeStyle = '#3EE6A8';
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.roundRect(14, 14, size - 28, size - 28, 34);
+        ctx.stroke();
+
+        // トラックキャビン＆荷台（シンプルベクター描画）
+        ctx.fillStyle = '#3EE6A8';
+        ctx.beginPath();
+        ctx.roundRect(34, 52, 72, 48, 8);
+        ctx.fill();
+
+        ctx.fillStyle = '#38bdf8';
+        ctx.beginPath();
+        ctx.roundRect(110, 66, 36, 34, 6);
+        ctx.fill();
+
+        // タイヤ
+        ctx.fillStyle = '#f8fafc';
+        ctx.beginPath();
+        ctx.arc(58, 104, 11, 0, Math.PI * 2);
+        ctx.arc(126, 104, 11, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        ctx.arc(58, 104, 5, 0, Math.PI * 2);
+        ctx.arc(126, 104, 5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 下部テキスト「店着管理」
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '900 26px "Noto Sans JP", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('店着管理', size / 2, 142);
+
+        const dataUrl = canvas.toDataURL('image/png');
+        const appleIcon = document.getElementById('app-apple-touch-icon');
+        const favIcon = document.getElementById('app-favicon');
+        if (appleIcon) appleIcon.href = dataUrl;
+        if (favIcon) favIcon.href = dataUrl;
+      } catch (e) {}
+    }
+
     function bindAllAppEvents() {
       const goBtn = document.getElementById('onboarding-go-started-btn');
       if (goBtn) {
@@ -2336,6 +2398,7 @@
     }
 
     initTimeSelectOptions();
+    generateAppTouchIcon();
     setupQrGenerator();
     setupAdminCarSwitcher();
     updateOfficeCallLink();
