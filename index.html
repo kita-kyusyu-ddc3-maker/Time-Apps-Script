@@ -661,8 +661,7 @@
     document.getElementById('fixed-course-summary').textContent = `${100 + excelCarIndex} / ${200 + excelCarIndex}コース`;
 
     const paramGasUrl = urlParams.get('gas');
-    const savedGasUrl = localStorage.getItem('store_arrival_gas_url');
-    if (!savedGasUrl && paramGasUrl && paramGasUrl.startsWith('http')) {
+    if (paramGasUrl && paramGasUrl.startsWith('http')) {
       localStorage.setItem('store_arrival_gas_url', paramGasUrl.trim());
     }
     const paramOfficePhone = urlParams.get('tel');
