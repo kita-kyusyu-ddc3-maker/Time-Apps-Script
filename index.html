@@ -7,8 +7,9 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="店着管理" />
   <meta name="theme-color" content="#0f172a" />
-  <link id="app-apple-touch-icon" rel="apple-touch-icon" sizes="180x180" href="" />
-  <link id="app-favicon" rel="icon" type="image/png" href="" />
+  <!-- ホーム画面アイコン・ファビコン（同じフォルダに app-icon.png を配置して使用） -->
+  <link id="app-apple-touch-icon" rel="apple-touch-icon" sizes="180x180" href="./app-icon.png" />
+  <link id="app-favicon" rel="icon" type="image/png" href="./app-icon.png" />
   <title>店着管理</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
@@ -188,6 +189,7 @@
     }
   </style>
   <script>
+    // オープニング画面の表示状態管理（不要なCanvas描画コードは完全に削除済み）
     (function () {
       try {
         var isReloading = sessionStorage.getItem('store_arrival_reloading') === '1' || window.location.search.indexOf('reloading=1') !== -1;
@@ -196,145 +198,6 @@
           document.documentElement.classList.add('is-onboarding-dismissed');
         }
       } catch (e) {}
-
-      (function () {
-        try {
-          var canvas = document.createElement('canvas');
-          canvas.width = 180;
-          canvas.height = 180;
-          var ctx = canvas.getContext('2d');
-
-          var bgGrad = ctx.createLinearGradient(0, 0, 180, 180);
-          bgGrad.addColorStop(0, '#ffffff');
-          bgGrad.addColorStop(1, '#e8eef5');
-          ctx.fillStyle = bgGrad;
-          ctx.fillRect(0, 0, 180, 180);
-
-          ctx.lineJoin = 'round';
-          ctx.lineCap = 'round';
-
-          ctx.fillStyle = 'rgba(15, 23, 42, 0.12)';
-          ctx.beginPath();
-          ctx.ellipse(92, 146, 68, 7, 0, 0, Math.PI * 2);
-          ctx.fill();
-
-          // 青い荷台（アルミバン）
-          var boxGrad = ctx.createLinearGradient(68, 42, 162, 118);
-          boxGrad.addColorStop(0, '#2563eb');
-          boxGrad.addColorStop(1, '#1d4ed8');
-          ctx.fillStyle = boxGrad;
-          ctx.strokeStyle = '#1e293b';
-          ctx.lineWidth = 3.2;
-          ctx.beginPath();
-          ctx.moveTo(74, 48);
-          ctx.lineTo(90, 42);
-          ctx.lineTo(160, 50);
-          ctx.lineTo(160, 114);
-          ctx.lineTo(90, 122);
-          ctx.lineTo(74, 116);
-          ctx.closePath();
-          ctx.fill();
-          ctx.stroke();
-
-          ctx.strokeStyle = '#60a5fa';
-          ctx.lineWidth = 2;
-          ctx.strokeRect(94, 51, 61, 61);
-
-          // シャーシ・サイドバンパー
-          ctx.fillStyle = '#334155';
-          ctx.strokeStyle = '#1e293b';
-          ctx.lineWidth = 2.6;
-          ctx.fillRect(68, 116, 86, 12);
-          ctx.strokeRect(68, 116, 86, 12);
-          ctx.fillStyle = '#e2e8f0';
-          ctx.fillRect(88, 120, 34, 4);
-
-          // 白い風防（エアディフレクター）
-          ctx.fillStyle = '#f8fafc';
-          ctx.strokeStyle = '#1e293b';
-          ctx.lineWidth = 3.2;
-          ctx.beginPath();
-          ctx.moveTo(32, 72);
-          ctx.quadraticCurveTo(38, 48, 76, 48);
-          ctx.lineTo(76, 72);
-          ctx.closePath();
-          ctx.fill();
-          ctx.stroke();
-
-          // 白い4tキャビン
-          ctx.fillStyle = '#ffffff';
-          ctx.beginPath();
-          ctx.moveTo(24, 96);
-          ctx.lineTo(29, 72);
-          ctx.lineTo(78, 72);
-          ctx.lineTo(78, 124);
-          ctx.lineTo(20, 124);
-          ctx.lineTo(20, 106);
-          ctx.closePath();
-          ctx.fill();
-          ctx.stroke();
-
-          // フロントガラス＆サイドウィンドウ
-          ctx.fillStyle = '#bae6fd';
-          ctx.lineWidth = 2.4;
-          ctx.beginPath();
-          ctx.moveTo(28, 94);
-          ctx.lineTo(32, 77);
-          ctx.lineTo(54, 77);
-          ctx.lineTo(54, 94);
-          ctx.closePath();
-          ctx.fill();
-          ctx.stroke();
-
-          ctx.beginPath();
-          ctx.moveTo(60, 77);
-          ctx.lineTo(73, 77);
-          ctx.lineTo(73, 96);
-          ctx.lineTo(60, 96);
-          ctx.closePath();
-          ctx.fill();
-          ctx.stroke();
-
-          // サイドミラー
-          ctx.fillStyle = '#334155';
-          ctx.fillRect(15, 80, 5, 13);
-          ctx.fillRect(52, 79, 5, 11);
-
-          // グリル・ヘッドライト・バンパー
-          ctx.fillStyle = '#cbd5e1';
-          ctx.fillRect(28, 102, 22, 8);
-          ctx.fillStyle = '#fef08a';
-          ctx.fillRect(21, 103, 5, 6);
-          ctx.fillRect(51, 103, 5, 6);
-          ctx.fillStyle = '#f1f5f9';
-          ctx.strokeStyle = '#1e293b';
-          ctx.lineWidth = 2.6;
-          ctx.fillRect(18, 114, 42, 10);
-          ctx.strokeRect(18, 114, 42, 10);
-
-          // タイヤ（前輪・後輪）
-          [66, 134].forEach(function (wx) {
-            ctx.fillStyle = '#1e293b';
-            ctx.beginPath();
-            ctx.arc(wx, 130, 14, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.fillStyle = '#e2e8f0';
-            ctx.beginPath();
-            ctx.arc(wx, 130, 6.5, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.fillStyle = '#334155';
-            ctx.beginPath();
-            ctx.arc(wx, 130, 2.5, 0, Math.PI * 2);
-            ctx.fill();
-          });
-
-          var dataUrl = canvas.toDataURL('image/png');
-          var touchEl = document.getElementById('app-apple-touch-icon');
-          var favEl = document.getElementById('app-favicon');
-          if (touchEl) touchEl.href = dataUrl;
-          if (favEl) favEl.href = dataUrl;
-        } catch (err) {}
-      })();
     })();
   </script>
 </head>
