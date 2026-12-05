@@ -1697,18 +1697,25 @@
 
       if (gasWebAppUrl) {
         try {
-          await fetch(gasWebAppUrl, {
-            method: 'POST',
-            mode: 'no-cors',
-            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            body: JSON.stringify({
-              action: 'recordArrival',
-              ...logEntry
-            })
+          const sendParams = new URLSearchParams({
+            action: 'recordArrival',
+            deliveryDate: String(logEntry.deliveryDate),
+            excelCarIndex: String(logEntry.excelCarIndex),
+            courseType: String(logEntry.courseType),
+            storeOrder: String(logEntry.storeOrder),
+            storeName: String(logEntry.storeName),
+            arrivalTime: String(logEntry.arrivalTime),
+            isLastStore: logEntry.isLastStore ? 'true' : 'false',
+            drSentTime: String(logEntry.drSentTime || ''),
+            _t: String(Date.now())
+          });
+          await fetch(`${gasWebAppUrl}?${sendParams.toString()}`, {
+            method: 'GET',
+            cache: 'no-store'
           });
           setTimeout(() => {
             fetchSheetData(true);
-          }, 3000);
+          }, 1500);
         } catch (err) {
           console.error('GAS送信エラー:', err);
         }
@@ -1940,15 +1947,15 @@
 
       if (gasWebAppUrl) {
         try {
-          await fetch(gasWebAppUrl, {
-            method: 'POST',
-            mode: 'no-cors',
-            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            body: JSON.stringify({
-              action: 'confirmMemo',
-              excelCarIndex: excelCarIndex,
-              memoId: targetId
-            })
+          const p = new URLSearchParams({
+            action: 'confirmMemo',
+            excelCarIndex: String(excelCarIndex),
+            memoId: String(targetId || ''),
+            _t: String(Date.now())
+          });
+          await fetch(`${gasWebAppUrl}?${p.toString()}`, {
+            method: 'GET',
+            cache: 'no-store'
           });
         } catch (e) {}
       }
@@ -2025,18 +2032,32 @@
 
       if (gasWebAppUrl) {
         try {
-          await fetch(gasWebAppUrl, {
-            method: 'POST',
-            mode: 'no-cors',
-            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            body: JSON.stringify({
+          if (imgToSend) {
+            await fetch(gasWebAppUrl, {
+              method: 'POST',
+              mode: 'no-cors',
+              headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+              body: JSON.stringify({
+                action: 'sendDriverChat',
+                excelCarIndex: excelCarIndex,
+                message: text,
+                imageData: imgToSend,
+                sentAt: sentAt
+              })
+            });
+          } else {
+            const p = new URLSearchParams({
               action: 'sendDriverChat',
-              excelCarIndex: excelCarIndex,
+              excelCarIndex: String(excelCarIndex),
               message: text,
-              imageData: imgToSend,
-              sentAt: sentAt
-            })
-          });
+              sentAt: sentAt,
+              _t: String(Date.now())
+            });
+            await fetch(`${gasWebAppUrl}?${p.toString()}`, {
+              method: 'GET',
+              cache: 'no-store'
+            });
+          }
         } catch (e) {}
       }
     }
