@@ -739,6 +739,7 @@
     let lastFetchTimestamp = 0;
     let isFetchingSheetData = false;
     let isSubmittingArrival = false;
+    let fetchGenerationId = 0;
     let fetchingStartedAt = 0;
     let lastKnownUnreadCount = 0;
     let knownOfficeMessageIds = new Set();
@@ -1679,6 +1680,7 @@
       renderStoreList();
 
       window.__lastArrivalSubmitAt = Date.now();
+      fetchGenerationId++;
       window.__recentSubmittedLogs = window.__recentSubmittedLogs || [];
       window.__recentSubmittedLogs = window.__recentSubmittedLogs.filter(
         (r) => !(r.courseType === logEntry.courseType && Number(r.order) === Number(logEntry.order))
@@ -1786,6 +1788,7 @@
       isFetchingSheetData = true;
       fetchingStartedAt = Date.now();
       lastFetchTimestamp = Date.now();
+      const myGeneration = ++fetchGenerationId;
 
       const hasCached = !silent ? restoreScheduleCacheFromLocal() : false;
       if (hasCached && !isAnyBlockingModalOpen()) {
@@ -1819,6 +1822,11 @@
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
         if (data.status === 'error') throw new Error(data.message || 'GASエラー');
+
+        // 送信処理や新しい読み込みが後から開始されていた場合、この古い通信結果は破棄して上書きを完全に防ぐ
+        if (isSubmittingArrival || myGeneration !== fetchGenerationId) {
+          return;
+        }
 
         const prevScheduleSnapshot = JSON.stringify({
           course1Code,
