@@ -1726,7 +1726,7 @@
                 ? { ...r, _submittedAt: Date.now() }
                 : r
             );
-            await fetchSheetData(true);
+            setConnectionBadge('ok', 'GAS接続済');
           }
         } catch (err) {
           console.error('GAS送信エラー:', err);
@@ -1844,17 +1844,21 @@
         const serverLogs = normalizeLogsArray(data.existingLogs || []);
         const nowMs = Date.now();
         const recentPending = (window.__recentSubmittedLogs || []).filter(
-          (r) => (nowMs - r._submittedAt) < 15000
+          (r) => (nowMs - r._submittedAt) < 20000
         );
         window.__recentSubmittedLogs = recentPending;
 
-        const mergedLogs = [...serverLogs];
+        const mergedLogs = [];
+        const coveredKeys = new Set();
         recentPending.forEach((pend) => {
-          const existsOnServer = mergedLogs.some(
-            (s) => s.courseType === pend.courseType && Number(s.order) === Number(pend.order)
-          );
-          if (!existsOnServer) {
-            mergedLogs.push(pend);
+          const key = `${pend.courseType}_${Number(pend.order)}`;
+          coveredKeys.add(key);
+          mergedLogs.push(pend);
+        });
+        serverLogs.forEach((srv) => {
+          const key = `${srv.courseType}_${Number(srv.order)}`;
+          if (!coveredKeys.has(key)) {
+            mergedLogs.push(srv);
           }
         });
         arrivalLogs = mergedLogs;
