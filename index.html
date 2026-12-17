@@ -1975,8 +1975,21 @@
       if (!container) return;
       container.innerHTML = '';
 
+      // 画面上部中央に日付ピルを表示（西暦なし・例：12月18日(金)）
+      const days = ['日', '月', '火', '水', '木', '金', '土'];
+      const datePillWrap = document.createElement('div');
+      datePillWrap.className = 'flex justify-center my-1 shrink-0';
+      const datePill = document.createElement('span');
+      datePill.className = 'px-3.5 py-1 rounded-full bg-slate-900/35 text-white text-[11px] font-black tracking-wide shadow-2xs';
+      datePill.textContent = `${deliveryDate.getMonth() + 1}月${deliveryDate.getDate()}日(${days[deliveryDate.getDay()]})`;
+      datePillWrap.appendChild(datePill);
+      container.appendChild(datePillWrap);
+
       if (!chatMessagesList || chatMessagesList.length === 0) {
-        container.innerHTML = '<div class="text-center text-xs font-extrabold text-slate-600/80 py-10">事務所とのメッセージ履歴はありません</div>';
+        const emptyEl = document.createElement('div');
+        emptyEl.className = 'text-center text-xs font-extrabold text-slate-600/80 py-10';
+        emptyEl.textContent = '事務所とのメッセージ履歴はありません';
+        container.appendChild(emptyEl);
         return;
       }
 
