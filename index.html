@@ -2435,6 +2435,9 @@
         const s = document.getElementById('chat-sub-screen');
         s.classList.remove('hidden');
         s.classList.add('flex');
+        try {
+          history.pushState({ view: 'chat' }, '');
+        } catch (e) {}
       });
 
       document.getElementById('close-chat-screen-btn').addEventListener('click', () => {
@@ -2442,13 +2445,8 @@
         const s = document.getElementById('chat-sub-screen');
         s.classList.add('hidden');
         s.classList.remove('flex');
-      });
-
-      document.getElementById('chat-send-btn').addEventListener('click', sendDriverChatMessage);
-      document.getElementById('chat-message-input').addEventListener('keydown', (e) => {
-        if (e.key === 'Enter') {
-          e.preventDefault();
-          sendDriverChatMessage();
+        if (history.state && history.state.view === 'chat') {
+          history.back();
         }
       });
 
@@ -2475,13 +2473,44 @@
       document.getElementById('confirm-chat-delete-btn').addEventListener('click', confirmDeleteChatMessage);
 
       document.getElementById('urgent-confirm-btn').addEventListener('click', confirmActiveDispatchMemo);
-      document.getElementById('urgent-open-chat-btn').addEventListener('click', async () => {
-        await confirmActiveDispatchMemo();
+      document.getElementById('urgent-open-chat-btn').addEventListener('click', () => {
+        // 先にメッセージ画面を直接開いて、店着画面が一瞬見えるのを防ぐ
         document.getElementById('chat-header-title').textContent = `事務所連絡（${excelCarIndex}号車）`;
         renderChatMessages();
         const s = document.getElementById('chat-sub-screen');
         s.classList.remove('hidden');
         s.classList.add('flex');
+        try {
+          history.pushState({ view: 'chat' }, '');
+        } catch (e) {}
+        // 裏側で確認済みにする（非同期）
+        confirmActiveDispatchMemo();
+      });
+
+      // スマホ下部の「←（戻る）」ボタンでアプリが終了せず店着画面に戻る対応
+      window.addEventListener('popstate', () => {
+        const chatScreen = document.getElementById('chat-sub-screen');
+        if (chatScreen && !chatScreen.classList.contains('hidden')) {
+          chatScreen.classList.add('hidden');
+          chatScreen.classList.remove('flex');
+          return;
+        }
+        const arrivalModal = document.getElementById('arrival-modal');
+        if (arrivalModal && !arrivalModal.classList.contains('hidden')) {
+          closeArrivalModal();
+          return;
+        }
+        const gasModal = document.getElementById('gas-modal');
+        if (gasModal && !gasModal.classList.contains('hidden')) {
+          gasModal.classList.add('hidden');
+          gasModal.classList.remove('flex');
+          return;
+        }
+        const historyModal = document.getElementById('history-modal');
+        if (historyModal && !historyModal.classList.contains('hidden')) {
+          historyModal.classList.add('hidden');
+          historyModal.classList.remove('flex');
+        }
       });
 
       document.addEventListener('visibilitychange', () => {
