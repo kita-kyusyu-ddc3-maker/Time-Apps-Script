@@ -736,8 +736,8 @@
     let pendingChatImageBase64 = '';
     let hourWheelController = null;
     let minuteWheelController = null;
-
-    let lastFetchTimestamp = 0;
+    let pendingDeleteMessage = null;
+    let chatLongPressTimer = null;
     let isFetchingSheetData = false;
     let fetchingStartedAt = 0;
     let lastKnownUnreadCount = 0;
@@ -1978,8 +1978,8 @@
 
         const bubble = document.createElement('div');
         bubble.className = isDriver
-          ? 'line-bubble-driver max-w-[78%] bg-blue-600 text-white px-4 py-2.5 text-sm font-bold shadow-xs break-words whitespace-pre-wrap'
-          : 'line-bubble-office max-w-[78%] bg-white text-slate-900 px-4 py-2.5 text-sm font-bold shadow-xs break-words whitespace-pre-wrap';
+          ? 'line-bubble-driver max-w-[78%] bg-blue-600 text-white px-4 py-2.5 text-sm font-bold shadow-xs break-words whitespace-pre-wrap select-none'
+          : 'line-bubble-office max-w-[78%] bg-white text-slate-900 px-4 py-2.5 text-sm font-bold shadow-xs break-words whitespace-pre-wrap select-none';
         bubble.textContent = m.text || '';
         if (m.imageData) {
           const img = document.createElement('img');
@@ -1987,6 +1987,28 @@
           img.className = 'mt-1.5 rounded-xl max-h-48 w-auto object-cover';
           bubble.appendChild(img);
         }
+
+        // 長押し（0.6秒）で削除確認モーダルを表示
+        const startPress = () => {
+          clearTimeout(chatLongPressTimer);
+          chatLongPressTimer = setTimeout(() => {
+            openChatDeleteModal(m);
+          }, 600);
+        };
+        const cancelPress = () => {
+          clearTimeout(chatLongPressTimer);
+        };
+        bubble.addEventListener('touchstart', startPress, { passive: true });
+        bubble.addEventListener('touchend', cancelPress);
+        bubble.addEventListener('touchmove', cancelPress);
+        bubble.addEventListener('touchcancel', cancelPress);
+        bubble.addEventListener('mousedown', startPress);
+        bubble.addEventListener('mouseup', cancelPress);
+        bubble.addEventListener('mouseleave', cancelPress);
+        bubble.addEventListener('contextmenu', (e) => {
+          e.preventDefault();
+          openChatDeleteModal(m);
+        });
 
         const timeEl = document.createElement('span');
         timeEl.className = 'text-[10px] font-bold text-slate-700/80 tabular-nums shrink-0';
@@ -2005,43 +2027,91 @@
       container.scrollTop = container.scrollHeight;
     }
 
+    function openChatDeleteModal(msg) {
+      if (!msg) return;
+      if (navigator.vibrate) navigator.vibrate(25);
+      pendingDeleteMessage = msg;
+      const previewEl = document.getElementById('chat-delete-preview');
+      if (previewEl) {
+        previewEl.textContent = msg.text || '（画像メッセージ）';
+      }
+      const modal = document.getElementById('chat-delete-modal');
+      if (modal) {
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }
+    }
+
+    function closeChatDeleteModal() {
+      pendingDeleteMessage = null;
+      const modal = document.getElementById('chat-delete-modal');
+      if (modal) {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+    }
+
+    async function confirmDeleteChatMessage() {
+      if (!pendingDeleteMessage) return;
+      const targetMsg = pendingDeleteMessage;
+      closeChatDeleteModal();
+
+      chatMessagesList = chatMessagesList.filter((m) => m.id !== targetMsg.id);
+      renderChatMessages();
+      updateChatBadgeAndUrgentOverlay(null);
+      showToast('🗑️ メッセージを削除しました');
+
+      if (gasWebAppUrl && targetMsg.id && !String(targetMsg.id).startsWith('DRV_LOCAL_')) {
+        try {
+          const p = new URLSearchParams({
+            action: 'deleteMemo',
+            excelCarIndex: String(excelCarIndex),
+            memoId: String(targetMsg.id),
+            _t: String(Date.now())
+          });
+          await fetch(`${gasWebAppUrl}?${p.toString()}`, {
+            method: 'GET',
+            cache: 'no-store'
+          });
+        } catch (e) {}
+      }
+    }
+
     async function sendDriverChatMessage() {
       const inputEl = document.getElementById('chat-message-input');
-      const text = (inputEl ? inputEl.value : '').trim();
-      if (!text && !pendingChatImageBase64) return;
+      const text = inputEl ? inputEl.value.trim() : '';
+      const imgData = pendingChatImageBase64 || '';
+      if (!text && !imgData) return;
 
-      triggerSendWhooshTone();
+      triggerWaterDropTap();
       const now = new Date();
       const sentAt = `${pad2(now.getHours())}:${pad2(now.getMinutes())}`;
-      const newMsg = {
-        id: 'DRV_LOCAL_' + Date.now(),
+      const localMsg = {
+        id: `DRV_LOCAL_${Date.now()}`,
         sender: 'driver',
         text: text,
         time: sentAt,
         confirmed: true,
-        imageData: pendingChatImageBase64
+        imageData: imgData
       };
-      chatMessagesList.push(newMsg);
+
+      chatMessagesList.push(localMsg);
       if (inputEl) inputEl.value = '';
-      const imgToSend = pendingChatImageBase64;
       pendingChatImageBase64 = '';
       const previewBar = document.getElementById('chat-photo-preview-bar');
       if (previewBar) previewBar.classList.add('hidden');
-
       renderChatMessages();
 
       if (gasWebAppUrl) {
         try {
-          if (imgToSend) {
+          if (imgData) {
             await fetch(gasWebAppUrl, {
               method: 'POST',
-              mode: 'no-cors',
-              headers: { 'Content-Type': 'text/plain;charset=utf-8' },
               body: JSON.stringify({
                 action: 'sendDriverChat',
                 excelCarIndex: excelCarIndex,
                 message: text,
-                imageData: imgToSend,
+                imageData: imgData,
                 sentAt: sentAt
               })
             });
@@ -2390,6 +2460,9 @@
         pendingChatImageBase64 = '';
         document.getElementById('chat-photo-preview-bar').classList.add('hidden');
       });
+
+      document.getElementById('cancel-chat-delete-btn').addEventListener('click', closeChatDeleteModal);
+      document.getElementById('confirm-chat-delete-btn').addEventListener('click', confirmDeleteChatMessage);
 
       document.getElementById('urgent-confirm-btn').addEventListener('click', confirmActiveDispatchMemo);
       document.getElementById('urgent-open-chat-btn').addEventListener('click', async () => {
