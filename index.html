@@ -743,6 +743,8 @@
     let lastKnownUnreadCount = 0;
     let knownOfficeMessageIds = new Set();
     let hasInitializedMessageIds = false;
+    let confirmedOfficeMessageIds = new Set();
+    let deletedMessageIds = new Set();
     let autoPollTimerId = null;
 
     function pad2(n) {
@@ -1839,8 +1841,14 @@
         arrivalLogs = mergedLogs;
 
         if (Array.isArray(data.chatMessages)) {
-          chatMessagesList = data.chatMessages;
-          updateChatBadgeAndUrgentOverlay(data.dispatchMemo || null);
+          chatMessagesList = data.chatMessages
+            .filter((m) => !m.id || !deletedMessageIds.has(m.id))
+            .map((m) => (m.id && confirmedOfficeMessageIds.has(m.id)) ? { ...m, confirmed: true } : m);
+          const filteredMemo = (data.dispatchMemo && (
+            (data.dispatchMemo.memoId && (deletedMessageIds.has(data.dispatchMemo.memoId) || confirmedOfficeMessageIds.has(data.dispatchMemo.memoId))) ||
+            (data.dispatchMemo.id && (deletedMessageIds.has(data.dispatchMemo.id) || confirmedOfficeMessageIds.has(data.dispatchMemo.id)))
+          )) ? null : (data.dispatchMemo || null);
+          updateChatBadgeAndUrgentOverlay(filteredMemo);
         }
 
         saveScheduleCacheToLocal();
@@ -1940,6 +1948,7 @@
       if (!activeDispatchMemo) return;
       playUrgentConfirmTone();
       const targetId = activeDispatchMemo.memoId || activeDispatchMemo.id;
+      if (targetId) confirmedOfficeMessageIds.add(targetId);
       chatMessagesList = chatMessagesList.map((m) =>
         (m.sender === 'office' && (!targetId || m.id === targetId)) ? { ...m, confirmed: true } : m
       );
@@ -2056,6 +2065,7 @@
       const targetMsg = pendingDeleteMessage;
       closeChatDeleteModal();
 
+      if (targetMsg.id) deletedMessageIds.add(targetMsg.id);
       chatMessagesList = chatMessagesList.filter((m) => m.id !== targetMsg.id);
       renderChatMessages();
       updateChatBadgeAndUrgentOverlay(null);
