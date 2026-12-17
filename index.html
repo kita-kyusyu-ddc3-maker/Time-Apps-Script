@@ -1983,40 +1983,67 @@
       chatMessagesList.forEach((m) => {
         const isDriver = (m.sender === 'driver');
         const row = document.createElement('div');
-        row.className = isDriver ? 'flex justify-end items-end gap-1.5' : 'flex justify-start items-end gap-1.5';
+        row.className = isDriver
+          ? 'flex items-end justify-end gap-1.5 w-full'
+          : 'flex items-end justify-start gap-1.5 w-full';
 
         const bubble = document.createElement('div');
         bubble.className = isDriver
-          ? 'line-bubble-driver max-w-[78%] bg-blue-600 text-white px-4 py-2.5 text-sm font-bold shadow-xs break-words whitespace-pre-wrap select-none'
-          : 'line-bubble-office max-w-[78%] bg-white text-slate-900 px-4 py-2.5 text-sm font-bold shadow-xs break-words whitespace-pre-wrap select-none';
-        bubble.textContent = m.text || '';
+          ? 'line-bubble-driver max-w-[78%] bg-blue-600 text-white px-3.5 py-2.5 text-sm font-bold leading-relaxed shadow-xs whitespace-pre-wrap break-words select-none cursor-pointer'
+          : 'line-bubble-office max-w-[78%] bg-white text-slate-900 px-3.5 py-2.5 text-sm font-bold leading-relaxed shadow-xs whitespace-pre-wrap break-words select-none cursor-pointer';
+
+        if (m.text) {
+          const textEl = document.createElement('div');
+          textEl.textContent = m.text;
+          bubble.appendChild(textEl);
+        }
         if (m.imageData) {
-          const img = document.createElement('img');
-          img.src = m.imageData;
-          img.className = 'mt-1.5 rounded-xl max-h-48 w-auto object-cover';
-          bubble.appendChild(img);
+          const imgEl = document.createElement('img');
+          imgEl.src = m.imageData;
+          imgEl.alt = '添付画像';
+          imgEl.className = 'mt-1.5 max-w-full max-h-56 rounded-xl object-cover border border-black/10';
+          bubble.appendChild(imgEl);
         }
 
-        // 長押し（0.6秒）で削除確認モーダルを表示
-        const startPress = () => {
+        // 長押し（0.55秒）で削除確認モーダルを表示（指の微小なブレに強い判定）
+        let pressStartX = 0;
+        let pressStartY = 0;
+        let longPressTriggered = false;
+        const startPress = (e) => {
+          longPressTriggered = false;
+          const pt = (e.touches && e.touches[0]) ? e.touches[0] : e;
+          pressStartX = pt.clientX || 0;
+          pressStartY = pt.clientY || 0;
           clearTimeout(chatLongPressTimer);
           chatLongPressTimer = setTimeout(() => {
+            longPressTriggered = true;
             openChatDeleteModal(m);
-          }, 600);
+          }, 550);
+        };
+        const movePress = (e) => {
+          const pt = (e.touches && e.touches[0]) ? e.touches[0] : e;
+          const dx = Math.abs((pt.clientX || 0) - pressStartX);
+          const dy = Math.abs((pt.clientY || 0) - pressStartY);
+          // 12px以上指が動いた（スクロールした）ときだけキャンセル
+          if (dx > 12 || dy > 12) {
+            clearTimeout(chatLongPressTimer);
+          }
         };
         const cancelPress = () => {
           clearTimeout(chatLongPressTimer);
         };
         bubble.addEventListener('touchstart', startPress, { passive: true });
+        bubble.addEventListener('touchmove', movePress, { passive: true });
         bubble.addEventListener('touchend', cancelPress);
-        bubble.addEventListener('touchmove', cancelPress);
         bubble.addEventListener('touchcancel', cancelPress);
         bubble.addEventListener('mousedown', startPress);
         bubble.addEventListener('mouseup', cancelPress);
         bubble.addEventListener('mouseleave', cancelPress);
         bubble.addEventListener('contextmenu', (e) => {
           e.preventDefault();
-          openChatDeleteModal(m);
+          if (!longPressTriggered) {
+            openChatDeleteModal(m);
+          }
         });
 
         const timeEl = document.createElement('span');
@@ -2038,7 +2065,12 @@
 
     function openChatDeleteModal(msg) {
       if (!msg) return;
-      if (navigator.vibrate) navigator.vibrate(25);
+      triggerDialSelectChime();
+      try {
+        if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+          navigator.vibrate(35);
+        }
+      } catch (e) {}
       pendingDeleteMessage = msg;
       const previewEl = document.getElementById('chat-delete-preview');
       if (previewEl) {
