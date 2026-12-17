@@ -1841,9 +1841,20 @@
         arrivalLogs = mergedLogs;
 
         if (Array.isArray(data.chatMessages)) {
-          chatMessagesList = data.chatMessages
+          const serverMsgs = data.chatMessages
             .filter((m) => !m.id || !deletedMessageIds.has(m.id))
             .map((m) => (m.id && confirmedOfficeMessageIds.has(m.id)) ? { ...m, confirmed: true } : m);
+          const nowMsForChat = Date.now();
+          const pendingLocalMsgs = (chatMessagesList || []).filter((m) => {
+            if (!m.id || !String(m.id).startsWith('DRV_LOCAL_')) return false;
+            const sentTs = parseInt(String(m.id).replace('DRV_LOCAL_', ''), 10) || 0;
+            if (nowMsForChat - sentTs > 15000) return false;
+            const alreadyOnServer = serverMsgs.some(
+              (s) => s.sender === 'driver' && s.text === m.text && s.time === m.time
+            );
+            return !alreadyOnServer;
+          });
+          chatMessagesList = serverMsgs.concat(pendingLocalMsgs);
           const filteredMemo = (data.dispatchMemo && (
             (data.dispatchMemo.memoId && (deletedMessageIds.has(data.dispatchMemo.memoId) || confirmedOfficeMessageIds.has(data.dispatchMemo.memoId))) ||
             (data.dispatchMemo.id && (deletedMessageIds.has(data.dispatchMemo.id) || confirmedOfficeMessageIds.has(data.dispatchMemo.id)))
