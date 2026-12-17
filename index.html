@@ -7,9 +7,9 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="店着管理" />
   <meta name="theme-color" content="#0f172a" />
-  <!-- ホーム画面アイコン・ファビコン（キャッシュ回避のため ?v=2 を付与） -->
-  <link id="app-apple-touch-icon" rel="apple-touch-icon" sizes="180x180" href="./app-icon.png?v=2" />
-  <link id="app-favicon" rel="icon" type="image/png" href="./app-icon.png?v=2" />
+  <!-- ホーム画面アイコン・ファビコン -->
+  <link id="app-apple-touch-icon" rel="apple-touch-icon" sizes="180x180" href="./app-icon.png?v=4" />
+  <link id="app-favicon" rel="icon" type="image/png" href="./app-icon.png?v=4" />
   <title>店着管理</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
@@ -189,6 +189,7 @@
     }
   </style>
   <script>
+    // オープニング画面の表示状態管理（不要なCanvas描画コードは完全に削除済み）
     (function () {
       try {
         var isReloading = sessionStorage.getItem('store_arrival_reloading') === '1' || window.location.search.indexOf('reloading=1') !== -1;
@@ -261,7 +262,7 @@
           <button type="button" id="open-gas-modal-btn" title="GAS連携設定" class="w-10 h-10 rounded-full bg-white border border-slate-200/80 shadow-2xs active:scale-95 flex items-center justify-center text-slate-700 hover:text-blue-600 transition">
             <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
               <circle cx="12" cy="12" r="3"/>
-              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l-.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
             </svg>
           </button>
         </div>
@@ -408,17 +409,17 @@
     </div>
 
     <!-- 6. モーダル2：GAS連携モーダル -->
-    <div id="gas-modal" class="fixed inset-0 bg-zinc-950/35 backdrop-blur-xs z-40 hidden items-end sm:items-center justify-center p-0 sm:p-4">
-      <div class="bg-[#FCFCFD] w-full max-w-md rounded-t-[2rem] sm:rounded-[2rem] p-6 shadow-2xl border border-zinc-200/80 space-y-4 max-h-[90vh] overflow-y-auto animate-modal-in">
-        <div class="flex items-center justify-between">
+    <div id="gas-modal" class="fixed inset-0 bg-[#F8FAFC] z-40 hidden flex-col max-w-md mx-auto">
+      <div class="bg-[#FCFCFD] w-full flex-1 flex flex-col overflow-y-auto px-5 pt-5 pb-[calc(2rem+env(safe-area-inset-bottom))]">
+        <div class="flex items-center justify-between pb-4 border-b border-zinc-200/80 shrink-0">
           <div>
-            <h2 class="text-base font-black text-zinc-900">GAS スプレッドシート連携</h2>
-            <p class="text-[11px] font-semibold text-zinc-400">接続先URLを設定します</p>
+            <h2 class="text-lg font-black text-zinc-900">GAS スプレッドシート連携</h2>
+            <p class="text-[11px] font-semibold text-zinc-400">接続先URLと端末導入用QRコードを設定します</p>
           </div>
-          <button type="button" id="close-gas-modal-btn" class="w-8 h-8 rounded-full bg-white border border-zinc-200 text-zinc-500 flex items-center justify-center">✕</button>
+          <button type="button" id="close-gas-modal-btn" class="w-9 h-9 rounded-full bg-white border border-zinc-200 text-zinc-600 font-black flex items-center justify-center shadow-2xs active:scale-95">✕</button>
         </div>
 
-        <div class="space-y-3">
+        <div class="space-y-3 pt-4 shrink-0">
           <div>
             <label class="block text-[11px] font-extrabold text-zinc-600 mb-1">GAS ウェブアプリURL</label>
             <input type="url" id="gas-url-input" placeholder="https://script.google.com/macros/s/..." class="w-full bg-white border border-zinc-200 rounded-xl px-3.5 py-2.5 text-xs font-mono text-zinc-800 focus:border-zinc-900 focus:outline-none" />
@@ -434,18 +435,18 @@
           </div>
         </div>
 
-        <div class="border-t border-zinc-200/80 pt-4 space-y-3">
+        <div class="border-t border-zinc-200/80 mt-5 pt-4 flex-1 flex flex-col space-y-3">
           <div>
             <h3 class="text-sm font-black text-zinc-900">他端末導入用 QRコード発行</h3>
             <p class="text-[11px] font-semibold text-zinc-400">号車を選んでQRコードをカメラで読み取ると、初期設定なしで自動接続されます</p>
           </div>
-          <div class="flex items-center gap-2">
+          <div class="flex items-center gap-2 shrink-0">
             <select id="qr-car-select" class="clean-select flex-1 bg-white border border-zinc-200 rounded-xl px-3.5 py-2.5 text-sm font-black text-zinc-900 focus:border-zinc-900 focus:outline-none"></select>
             <button type="button" id="generate-qr-btn" class="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-extrabold text-xs shadow-xs transition shrink-0">
               QR表示
             </button>
           </div>
-          <div id="qr-preview-box" class="hidden bg-white border border-zinc-200/90 rounded-2xl p-4 flex flex-col items-center text-center space-y-2.5 shadow-2xs">
+          <div id="qr-preview-box" class="flex-1 bg-white border border-zinc-200/90 rounded-2xl p-4 flex flex-col items-center justify-center text-center space-y-2.5 shadow-2xs min-h-[260px]">
             <div id="qr-target-label" class="text-sm font-black text-zinc-900">15号車 専用QRコード</div>
             <div id="qr-code-canvas" class="w-48 h-48 rounded-xl border border-zinc-100 bg-white p-2 flex items-center justify-center"></div>
             <div id="qr-url-text" class="w-full bg-zinc-50 border border-zinc-200 rounded-lg px-2.5 py-1.5 text-[10px] font-mono text-zinc-600 break-all select-all"></div>
@@ -738,8 +739,6 @@
 
     let lastFetchTimestamp = 0;
     let isFetchingSheetData = false;
-    let isSubmittingArrival = false;
-    let fetchGenerationId = 0;
     let fetchingStartedAt = 0;
     let lastKnownUnreadCount = 0;
     let knownOfficeMessageIds = new Set();
@@ -1680,7 +1679,6 @@
       renderStoreList();
 
       window.__lastArrivalSubmitAt = Date.now();
-      fetchGenerationId++;
       window.__recentSubmittedLogs = window.__recentSubmittedLogs || [];
       window.__recentSubmittedLogs = window.__recentSubmittedLogs.filter(
         (r) => !(r.courseType === logEntry.courseType && Number(r.order) === Number(logEntry.order))
@@ -1698,41 +1696,28 @@
       }
 
       if (gasWebAppUrl) {
-        isSubmittingArrival = true;
         try {
-          const query = new URLSearchParams({
+          const sendParams = new URLSearchParams({
             action: 'recordArrival',
-            deliveryDate: logEntry.deliveryDate,
+            deliveryDate: String(logEntry.deliveryDate),
             excelCarIndex: String(logEntry.excelCarIndex),
             courseType: String(logEntry.courseType),
             storeOrder: String(logEntry.storeOrder),
-            storeName: logEntry.storeName,
-            arrivalTime: logEntry.arrivalTime,
+            storeName: String(logEntry.storeName),
+            arrivalTime: String(logEntry.arrivalTime),
             isLastStore: logEntry.isLastStore ? 'true' : 'false',
-            drSentTime: logEntry.drSentTime,
+            drSentTime: String(logEntry.drSentTime || ''),
             _t: String(Date.now())
           });
-
-          const res = await fetch(`${gasWebAppUrl}?${query.toString()}`, {
+          await fetch(`${gasWebAppUrl}?${sendParams.toString()}`, {
             method: 'GET',
             cache: 'no-store'
           });
-          const result = await res.json();
-          if (result.status !== 'ok') {
-            showToast(`⚠️ シート書込エラー: ${result.message || '失敗'}`);
-          } else {
-            window.__recentSubmittedLogs = (window.__recentSubmittedLogs || []).map((r) =>
-              (r.courseType === logEntry.courseType && Number(r.order) === Number(logEntry.order))
-                ? { ...r, _submittedAt: Date.now() }
-                : r
-            );
-            setConnectionBadge('ok', 'GAS接続済');
-          }
+          setTimeout(() => {
+            fetchSheetData(true);
+          }, 1500);
         } catch (err) {
           console.error('GAS送信エラー:', err);
-          showToast('⚠️ 通信エラー：再送信してください');
-        } finally {
-          isSubmittingArrival = false;
         }
       }
     }
@@ -1788,7 +1773,6 @@
       isFetchingSheetData = true;
       fetchingStartedAt = Date.now();
       lastFetchTimestamp = Date.now();
-      const myGeneration = ++fetchGenerationId;
 
       const hasCached = !silent ? restoreScheduleCacheFromLocal() : false;
       if (hasCached && !isAnyBlockingModalOpen()) {
@@ -1823,11 +1807,6 @@
         const data = await res.json();
         if (data.status === 'error') throw new Error(data.message || 'GASエラー');
 
-        // 送信処理や新しい読み込みが後から開始されていた場合、この古い通信結果は破棄して上書きを完全に防ぐ
-        if (isSubmittingArrival || myGeneration !== fetchGenerationId) {
-          return;
-        }
-
         const prevScheduleSnapshot = JSON.stringify({
           course1Code,
           course2Code,
@@ -1844,21 +1823,17 @@
         const serverLogs = normalizeLogsArray(data.existingLogs || []);
         const nowMs = Date.now();
         const recentPending = (window.__recentSubmittedLogs || []).filter(
-          (r) => (nowMs - r._submittedAt) < 20000
+          (r) => (nowMs - r._submittedAt) < 15000
         );
         window.__recentSubmittedLogs = recentPending;
 
-        const mergedLogs = [];
-        const coveredKeys = new Set();
+        const mergedLogs = [...serverLogs];
         recentPending.forEach((pend) => {
-          const key = `${pend.courseType}_${Number(pend.order)}`;
-          coveredKeys.add(key);
-          mergedLogs.push(pend);
-        });
-        serverLogs.forEach((srv) => {
-          const key = `${srv.courseType}_${Number(srv.order)}`;
-          if (!coveredKeys.has(key)) {
-            mergedLogs.push(srv);
+          const existsOnServer = mergedLogs.some(
+            (s) => s.courseType === pend.courseType && Number(s.order) === Number(pend.order)
+          );
+          if (!existsOnServer) {
+            mergedLogs.push(pend);
           }
         });
         arrivalLogs = mergedLogs;
@@ -1972,15 +1947,15 @@
 
       if (gasWebAppUrl) {
         try {
-          await fetch(gasWebAppUrl, {
-            method: 'POST',
-            mode: 'no-cors',
-            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            body: JSON.stringify({
-              action: 'confirmMemo',
-              excelCarIndex: excelCarIndex,
-              memoId: targetId
-            })
+          const p = new URLSearchParams({
+            action: 'confirmMemo',
+            excelCarIndex: String(excelCarIndex),
+            memoId: String(targetId || ''),
+            _t: String(Date.now())
+          });
+          await fetch(`${gasWebAppUrl}?${p.toString()}`, {
+            method: 'GET',
+            cache: 'no-store'
           });
         } catch (e) {}
       }
@@ -2057,20 +2032,67 @@
 
       if (gasWebAppUrl) {
         try {
-          await fetch(gasWebAppUrl, {
-            method: 'POST',
-            mode: 'no-cors',
-            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            body: JSON.stringify({
+          if (imgToSend) {
+            await fetch(gasWebAppUrl, {
+              method: 'POST',
+              mode: 'no-cors',
+              headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+              body: JSON.stringify({
+                action: 'sendDriverChat',
+                excelCarIndex: excelCarIndex,
+                message: text,
+                imageData: imgToSend,
+                sentAt: sentAt
+              })
+            });
+          } else {
+            const p = new URLSearchParams({
               action: 'sendDriverChat',
-              excelCarIndex: excelCarIndex,
+              excelCarIndex: String(excelCarIndex),
               message: text,
-              imageData: imgToSend,
-              sentAt: sentAt
-            })
-          });
-        } catch (e) {}
+              sentAt: sentAt,
+              _t: String(Date.now())
+            });
+            await fetch(`${gasWebAppUrl}?${p.toString()}`, {
+              method: 'GET',
+              cache: 'no-store'
+            });
+          }
+        } catch (err) {
+          console.error('チャット送信エラー:', err);
+        }
       }
+    }
+
+    function renderQrForSelectedCar(selectedVal) {
+      const selectEl = document.getElementById('qr-car-select');
+      if (!selectEl) return;
+      const val = selectedVal !== undefined ? String(selectedVal) : selectEl.value;
+      selectEl.value = val;
+      try {
+        localStorage.setItem('store_arrival_last_qr_car', val);
+      } catch (e) {}
+
+      const isTargetAdmin = (val === 'ADMIN');
+      const targetCar = isTargetAdmin ? '0' : val;
+      const baseUrl = window.location.href.split('?')[0];
+      const params = new URLSearchParams();
+      params.set('car', targetCar);
+      if (isTargetAdmin) params.set('admin', '1');
+      if (gasWebAppUrl) params.set('gas', gasWebAppUrl);
+      if (officePhoneNumber) params.set('tel', officePhoneNumber);
+      const inviteUrl = `${baseUrl}?${params.toString()}`;
+
+      document.getElementById('qr-target-label').textContent = isTargetAdmin
+        ? '★ 運行管理モード（全号車切替）専用QRコード'
+        : `${targetCar}号車（${100 + Number(targetCar)} / ${200 + Number(targetCar)}コース）専用QRコード`;
+      document.getElementById('qr-url-text').textContent = inviteUrl;
+      const canvasBox = document.getElementById('qr-code-canvas');
+      canvasBox.innerHTML = '';
+      if (typeof QRCode !== 'undefined') {
+        new QRCode(canvasBox, { text: inviteUrl, width: 168, height: 168 });
+      }
+      document.getElementById('qr-preview-box').classList.remove('hidden');
     }
 
     function setupQrGenerator() {
@@ -2081,7 +2103,6 @@
       const adminOpt = document.createElement('option');
       adminOpt.value = 'ADMIN';
       adminOpt.textContent = '★ 運行管理モード（全号車切替）';
-      if (isAdminMode) adminOpt.selected = true;
       selectEl.appendChild(adminOpt);
 
       for (let c = 0; c <= 34; c++) {
@@ -2090,34 +2111,26 @@
         opt.textContent = (c === 14)
           ? `${c}号車（${100 + c}コース専用）`
           : `${c}号車（${100 + c} / ${200 + c}コース）`;
-        if (!isAdminMode && c === excelCarIndex) opt.selected = true;
         selectEl.appendChild(opt);
+      }
+
+      let lastQrCar = '';
+      try {
+        lastQrCar = localStorage.getItem('store_arrival_last_qr_car') || '';
+      } catch (e) {}
+      if (lastQrCar) {
+        selectEl.value = lastQrCar;
+      } else if (isAdminMode) {
+        selectEl.value = 'ADMIN';
+      } else {
+        selectEl.value = String(excelCarIndex);
       }
 
       const genBtn = document.getElementById('generate-qr-btn');
       if (genBtn) {
         genBtn.addEventListener('click', () => {
-          const selectedVal = selectEl.value;
-          const isTargetAdmin = (selectedVal === 'ADMIN');
-          const targetCar = isTargetAdmin ? '0' : selectedVal;
-          const baseUrl = window.location.href.split('?')[0];
-          const params = new URLSearchParams();
-          params.set('car', targetCar);
-          if (isTargetAdmin) params.set('admin', '1');
-          if (gasWebAppUrl) params.set('gas', gasWebAppUrl);
-          if (officePhoneNumber) params.set('tel', officePhoneNumber);
-          const inviteUrl = `${baseUrl}?${params.toString()}`;
-
-          document.getElementById('qr-target-label').textContent = isTargetAdmin
-            ? '★ 運行管理モード（全号車切替）専用QRコード'
-            : `${targetCar}号車（${100 + Number(targetCar)} / ${200 + Number(targetCar)}コース）専用QRコード`;
-          document.getElementById('qr-url-text').textContent = inviteUrl;
-          const canvasBox = document.getElementById('qr-code-canvas');
-          canvasBox.innerHTML = '';
-          if (typeof QRCode !== 'undefined') {
-            new QRCode(canvasBox, { text: inviteUrl, width: 168, height: 168 });
-          }
-          document.getElementById('qr-preview-box').classList.remove('hidden');
+          triggerWaterDropTap();
+          renderQrForSelectedCar(selectEl.value);
         });
       }
 
@@ -2252,6 +2265,11 @@
         triggerWaterDropTap();
         document.getElementById('gas-url-input').value = gasWebAppUrl || '';
         document.getElementById('office-phone-input').value = officePhoneNumber || '';
+        let lastQrCar = '';
+        try {
+          lastQrCar = localStorage.getItem('store_arrival_last_qr_car') || '';
+        } catch (e) {}
+        renderQrForSelectedCar(lastQrCar || (isAdminMode ? 'ADMIN' : String(excelCarIndex)));
         const m = document.getElementById('gas-modal');
         m.classList.remove('hidden');
         m.classList.add('flex');
@@ -2363,7 +2381,7 @@
       });
 
       document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'visible' && gasWebAppUrl && !isSubmittingArrival && Date.now() - lastFetchTimestamp > 3000) {
+        if (document.visibilityState === 'visible' && gasWebAppUrl && Date.now() - lastFetchTimestamp > 3000) {
           fetchSheetData(true);
         }
       });
@@ -2379,7 +2397,7 @@
     renderStoreList();
     fetchSheetData(false);
     autoPollTimerId = setInterval(() => {
-      if (gasWebAppUrl && !isSubmittingArrival && document.visibilityState === 'visible') {
+      if (gasWebAppUrl && document.visibilityState === 'visible') {
         fetchSheetData(true);
       }
     }, 5000);
