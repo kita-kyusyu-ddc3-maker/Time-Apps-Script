@@ -518,7 +518,7 @@
             <circle cx="12" cy="13" r="4"/>
           </svg>
         </button>
-        <input type="text" id="chat-message-input" placeholder="メッセージを入力" class="flex-1 min-w-0 bg-slate-100 border border-slate-300 rounded-full px-3.5 py-2.5 text-base font-bold text-slate-900 leading-normal focus:bg-white focus:border-blue-500 focus:outline-none" />
+        <textarea id="chat-message-input" rows="1" placeholder="メッセージを入力" class="flex-1 min-w-0 bg-slate-100 border border-slate-300 rounded-2xl px-3.5 py-2.5 text-base font-bold text-slate-900 leading-snug resize-none overflow-y-auto max-h-28 focus:bg-white focus:border-blue-500 focus:outline-none"></textarea>
         <button type="button" id="chat-mic-btn" title="音声入力" class="w-10 h-10 rounded-full bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 flex items-center justify-center shrink-0 transition">
           <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
             <rect x="9" y="2" width="6" height="11" rx="3"/>
@@ -2106,7 +2106,10 @@
       };
 
       chatMessagesList.push(localMsg);
-      if (inputEl) inputEl.value = '';
+      if (inputEl) {
+        inputEl.value = '';
+        inputEl.style.height = 'auto';
+      }
       pendingChatImageBase64 = '';
       const previewBar = document.getElementById('chat-photo-preview-bar');
       if (previewBar) previewBar.classList.add('hidden');
@@ -2468,6 +2471,15 @@
         pendingChatImageBase64 = '';
         document.getElementById('chat-photo-preview-bar').classList.add('hidden');
       });
+
+      document.getElementById('chat-send-btn').addEventListener('click', sendDriverChatMessage);
+      const chatInputEl = document.getElementById('chat-message-input');
+      if (chatInputEl) {
+        chatInputEl.addEventListener('input', () => {
+          chatInputEl.style.height = 'auto';
+          chatInputEl.style.height = Math.min(chatInputEl.scrollHeight, 112) + 'px';
+        });
+      }
 
       document.getElementById('cancel-chat-delete-btn').addEventListener('click', closeChatDeleteModal);
       document.getElementById('confirm-chat-delete-btn').addEventListener('click', confirmDeleteChatMessage);
