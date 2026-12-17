@@ -2089,8 +2089,27 @@
       document.getElementById('qr-url-text').textContent = inviteUrl;
       const canvasBox = document.getElementById('qr-code-canvas');
       canvasBox.innerHTML = '';
+      let drawn = false;
       if (typeof QRCode !== 'undefined') {
-        new QRCode(canvasBox, { text: inviteUrl, width: 168, height: 168 });
+        try {
+          new QRCode(canvasBox, {
+            text: inviteUrl,
+            width: 168,
+            height: 168,
+            correctLevel: QRCode.CorrectLevel.L
+          });
+          drawn = true;
+        } catch (err) {
+          console.error('QRCode.js描画エラー:', err);
+        }
+      }
+      if (!drawn || canvasBox.children.length === 0) {
+        const img = document.createElement('img');
+        img.src = `https://api.qrserver.com/v1/create-qr-code/?size=168x168&data=${encodeURIComponent(inviteUrl)}`;
+        img.alt = 'QRコード';
+        img.className = 'w-[168px] h-[168px] object-contain';
+        canvasBox.innerHTML = '';
+        canvasBox.appendChild(img);
       }
       document.getElementById('qr-preview-box').classList.remove('hidden');
     }
@@ -2265,14 +2284,16 @@
         triggerWaterDropTap();
         document.getElementById('gas-url-input').value = gasWebAppUrl || '';
         document.getElementById('office-phone-input').value = officePhoneNumber || '';
+        const m = document.getElementById('gas-modal');
+        m.classList.remove('hidden');
+        m.classList.add('flex');
         let lastQrCar = '';
         try {
           lastQrCar = localStorage.getItem('store_arrival_last_qr_car') || '';
         } catch (e) {}
-        renderQrForSelectedCar(lastQrCar || (isAdminMode ? 'ADMIN' : String(excelCarIndex)));
-        const m = document.getElementById('gas-modal');
-        m.classList.remove('hidden');
-        m.classList.add('flex');
+        requestAnimationFrame(() => {
+          renderQrForSelectedCar(lastQrCar || (isAdminMode ? 'ADMIN' : String(excelCarIndex)));
+        });
       });
 
       document.getElementById('close-gas-modal-btn').addEventListener('click', () => {
