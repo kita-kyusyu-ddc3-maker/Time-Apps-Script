@@ -505,7 +505,7 @@
       <div id="chat-photo-preview-bar" class="hidden bg-slate-100 border-t border-slate-200 px-3 py-2 flex items-center justify-between gap-2 shrink-0">
         <div class="flex items-center gap-2">
           <img id="chat-photo-thumb" src="" alt="添付プレビュー" class="w-12 h-12 rounded-xl object-cover border border-slate-300" />
-          <span class="text-xs font-extrabold text-slate-700">送信する写真（添付中）</span>
+          <span class="text-xs font-extrabold text-slate-700">写真を選択済み（送信待ち）</span>
         </div>
         <button type="button" id="chat-remove-photo-btn" class="px-2.5 py-1 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-black">削除 ✕</button>
       </div>
@@ -2012,9 +2012,14 @@
           : 'flex items-end justify-start gap-1.5 w-full';
 
         const bubble = document.createElement('div');
-        bubble.className = isDriver
-          ? 'line-bubble-driver max-w-[78%] bg-blue-600 text-white px-3.5 py-2.5 text-sm font-bold leading-relaxed shadow-xs whitespace-pre-wrap break-words select-none cursor-pointer'
-          : 'line-bubble-office max-w-[78%] bg-white text-slate-900 px-3.5 py-2.5 text-sm font-bold leading-relaxed shadow-xs whitespace-pre-wrap break-words select-none cursor-pointer';
+        const isImageOnly = (!m.text && Boolean(m.imageData));
+        if (isImageOnly) {
+          bubble.className = 'max-w-[78%] overflow-hidden rounded-2xl shadow-sm select-none cursor-pointer';
+        } else {
+          bubble.className = isDriver
+            ? 'line-bubble-driver max-w-[78%] bg-blue-600 text-white px-3.5 py-2.5 text-sm font-bold leading-relaxed shadow-xs whitespace-pre-wrap break-words select-none cursor-pointer'
+            : 'line-bubble-office max-w-[78%] bg-white text-slate-900 px-3.5 py-2.5 text-sm font-bold leading-relaxed shadow-xs whitespace-pre-wrap break-words select-none cursor-pointer';
+        }
 
         if (m.text) {
           const textEl = document.createElement('div');
@@ -2025,7 +2030,9 @@
           const imgEl = document.createElement('img');
           imgEl.src = m.imageData;
           imgEl.alt = '添付画像';
-          imgEl.className = 'mt-1.5 max-w-full max-h-56 rounded-xl object-cover border border-black/10';
+          imgEl.className = isImageOnly
+            ? 'block max-w-full max-h-64 rounded-2xl object-cover'
+            : 'mt-1.5 block max-w-full max-h-56 rounded-xl object-cover';
           bubble.appendChild(imgEl);
         }
 
