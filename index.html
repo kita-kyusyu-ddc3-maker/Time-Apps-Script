@@ -1992,7 +1992,8 @@
       datePillWrap.className = 'flex justify-center my-1 shrink-0';
       const datePill = document.createElement('span');
       datePill.className = 'px-3.5 py-1 rounded-full bg-slate-900/35 text-white text-[11px] font-black tracking-wide shadow-2xs';
-      datePill.textContent = `${deliveryDate.getMonth() + 1}月${deliveryDate.getDate()}日(${days[deliveryDate.getDay()]})`;
+      const realNow = new Date();
+      datePill.textContent = `${realNow.getMonth() + 1}月${realNow.getDate()}日(${days[realNow.getDay()]})`;
       datePillWrap.appendChild(datePill);
       container.appendChild(datePillWrap);
 
