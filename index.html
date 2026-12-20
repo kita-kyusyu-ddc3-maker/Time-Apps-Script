@@ -2471,7 +2471,11 @@
               if (listEl.children.length === 0) {
                 listEl.innerHTML = '<div class="text-center text-xs text-slate-500 py-6">現在メッセージはありません</div>';
               }
-              await fetch(`${gasWebAppUrl}?action=adminDeleteMemoRow&rowIndex=${encodeURIComponent(m.rowIndex)}&_t=${Date.now()}`, { cache: 'no-store' });
+              if (m.id) {
+                await fetch(`${gasWebAppUrl}?action=deleteMemo&excelCarIndex=${encodeURIComponent(m.carIndex)}&memoId=${encodeURIComponent(m.id)}&_t=${Date.now()}`, { cache: 'no-store' });
+              } else {
+                await fetch(`${gasWebAppUrl}?action=adminDeleteMemoRow&rowIndex=${encodeURIComponent(m.rowIndex)}&_t=${Date.now()}`, { cache: 'no-store' });
+              }
               loadMonitor();
             });
             listEl.appendChild(item);
