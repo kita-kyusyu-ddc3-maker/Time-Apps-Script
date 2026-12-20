@@ -2466,6 +2466,7 @@
               ${m.imageData ? `<img src="${m.imageData}" class="max-w-full max-h-40 rounded-lg mt-1" />` : ''}
             `;
             item.querySelector('.admin-del-row').addEventListener('click', async () => {
+              triggerWaterDropTap();
               if (m.id) adminHiddenDeletedIds.add(m.id);
               item.remove();
               if (listEl.children.length === 0) {
