@@ -2437,7 +2437,8 @@
           const res = await fetch(`${gasWebAppUrl}?action=getAdminMonitor&_t=${Date.now()}`, { cache: 'no-store' });
           const data = await res.json();
           if (timeEl) timeEl.textContent = data.serverTime || '--:--';
-          const memos = Array.isArray(data.memos) ? data.memos : [];
+          const rawMemos = Array.isArray(data.memos) ? data.memos : [];
+          const memos = rawMemos.filter((m) => !(m.id && adminHiddenDeletedIds.has(m.id)));
           if (memos.length === 0) {
             listEl.innerHTML = '<div class="text-center text-xs text-slate-500 py-6">現在メッセージはありません</div>';
             return;
@@ -2465,7 +2466,11 @@
               ${m.imageData ? `<img src="${m.imageData}" class="max-w-full max-h-40 rounded-lg mt-1" />` : ''}
             `;
             item.querySelector('.admin-del-row').addEventListener('click', async () => {
-              item.style.display = 'none';
+              if (m.id) adminHiddenDeletedIds.add(m.id);
+              item.remove();
+              if (listEl.children.length === 0) {
+                listEl.innerHTML = '<div class="text-center text-xs text-slate-500 py-6">現在メッセージはありません</div>';
+              }
               await fetch(`${gasWebAppUrl}?action=adminDeleteMemoRow&rowIndex=${encodeURIComponent(m.rowIndex)}&_t=${Date.now()}`, { cache: 'no-store' });
               loadMonitor();
             });
