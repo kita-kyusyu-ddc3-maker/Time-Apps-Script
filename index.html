@@ -321,7 +321,7 @@
     <!-- 4. フローティング・ボトムバー -->
     <div class="fixed bottom-4 left-0 right-0 z-20 flex flex-col items-center gap-2 px-5 pointer-events-none">
       <!-- 運行携帯（?admin=1）のみ表示：黒帯の上の赤い「伝言モニター」帯 -->
-      <button type="button" id="open-admin-monitor-btn" class="hidden w-full max-w-md bg-rose-600 hover:bg-rose-500 active:scale-[0.98] text-white text-xs font-extrabold py-2.5 px-4 rounded-2xl shadow-[0_8px_20px_rgba(225,29,72,0.35)] transition items-center justify-center gap-1.5 pointer-events-auto">
+      <button type="button" id="open-admin-monitor-btn" style="box-shadow: none !important; filter: none !important;" class="hidden w-full max-w-md bg-rose-600 hover:bg-rose-500 active:scale-[0.98] text-white text-xs font-extrabold py-2.5 px-4 rounded-2xl shadow-none transition items-center justify-center gap-1.5 pointer-events-auto">
         <span>📢 伝言モニター</span>
       </button>
       <div class="w-full max-w-md flex items-center justify-between gap-2 bg-slate-900/95 backdrop-blur-md text-white px-4 py-3 rounded-2xl shadow-[0_12px_30px_rgba(15,23,42,0.22)] pointer-events-auto">
@@ -2483,6 +2483,9 @@
         triggerWaterDropTap();
         screen.classList.remove('hidden');
         screen.classList.add('flex');
+        try {
+          history.pushState({ view: 'adminMonitor' }, '');
+        } catch (e) {}
         loadMonitor();
         clearInterval(adminMonitorPollTimer);
         adminMonitorPollTimer = setInterval(loadMonitor, 5000);
@@ -2493,6 +2496,9 @@
         screen.classList.add('hidden');
         screen.classList.remove('flex');
         clearInterval(adminMonitorPollTimer);
+        if (history.state && history.state.view === 'adminMonitor') {
+          history.back();
+        }
       });
 
       refreshBtn.addEventListener('click', () => {
@@ -2750,6 +2756,13 @@
 
       // スマホ下部の「←（戻る）」ボタンでアプリが終了せず店着画面に戻る対応
       window.addEventListener('popstate', () => {
+        const adminMonitorScreen = document.getElementById('admin-monitor-screen');
+        if (adminMonitorScreen && !adminMonitorScreen.classList.contains('hidden')) {
+          adminMonitorScreen.classList.add('hidden');
+          adminMonitorScreen.classList.remove('flex');
+          clearInterval(adminMonitorPollTimer);
+          return;
+        }
         const chatScreen = document.getElementById('chat-sub-screen');
         if (chatScreen && !chatScreen.classList.contains('hidden')) {
           chatScreen.classList.add('hidden');
