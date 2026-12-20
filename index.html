@@ -319,19 +319,20 @@
     </main>
 
     <!-- 4. フローティング・ボトムバー -->
-    <div class="fixed bottom-4 left-0 right-0 z-20 flex justify-center px-5 pointer-events-none">
-      <div class="w-full max-w-md flex items-center justify-between bg-slate-900/95 backdrop-blur-md text-white px-4 py-3 rounded-2xl shadow-[0_12px_30px_rgba(15,23,42,0.22)] pointer-events-auto">
-        <button type="button" id="open-history-btn" class="bg-white/15 hover:bg-white/25 active:scale-95 text-white text-xs font-extrabold px-3.5 py-2 rounded-xl transition flex items-center gap-2">
+    <div class="fixed bottom-4 left-0 right-0 z-20 flex flex-col items-center gap-2 px-5 pointer-events-none">
+      <!-- 運行携帯（?admin=1）のみ表示：黒帯の上の赤い「伝言モニター」帯 -->
+      <button type="button" id="open-admin-monitor-btn" class="hidden w-full max-w-md bg-rose-600 hover:bg-rose-500 active:scale-[0.98] text-white text-xs font-extrabold py-2.5 px-4 rounded-2xl shadow-[0_8px_20px_rgba(225,29,72,0.35)] transition items-center justify-center gap-1.5 pointer-events-auto">
+        <span>📢 伝言モニター</span>
+      </button>
+      <div class="w-full max-w-md flex items-center justify-between gap-2 bg-slate-900/95 backdrop-blur-md text-white px-4 py-3 rounded-2xl shadow-[0_12px_30px_rgba(15,23,42,0.22)] pointer-events-auto">
+        <button type="button" id="open-history-btn" class="bg-white/15 hover:bg-white/25 active:scale-95 text-white text-xs font-extrabold px-3.5 py-2 rounded-xl transition flex items-center gap-2 whitespace-nowrap shrink-0">
           <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
           <span>送信履歴を見る</span>
           <span id="history-count" class="bg-slate-600 text-white text-[11px] font-black px-1.5 py-0.2 rounded-md tabular-nums">0</span>
         </button>
-        <button type="button" id="open-chat-screen-btn" class="bg-blue-600 hover:bg-blue-500 active:scale-95 text-white text-xs font-extrabold px-3.5 py-2 rounded-xl transition flex items-center gap-1.5 shadow-xs">
+        <button type="button" id="open-chat-screen-btn" class="bg-blue-600 hover:bg-blue-500 active:scale-95 text-white text-xs font-extrabold px-3.5 py-2 rounded-xl transition flex items-center gap-1.5 shadow-xs whitespace-nowrap shrink-0">
           <span>新着メッセージ</span>
           <span id="chat-unread-count" class="bg-rose-500 text-white text-[11px] font-black px-1.5 py-0.2 rounded-md tabular-nums">0</span>
-        </button>
-        <button type="button" id="open-admin-monitor-btn" class="hidden bg-rose-600 hover:bg-rose-500 active:scale-95 text-white text-xs font-extrabold px-3 py-2 rounded-xl transition items-center gap-1 shadow-xs shrink-0">
-          <span>📢 伝言モニター</span>
         </button>
       </div>
     </div>
