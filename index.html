@@ -1954,7 +1954,7 @@
       });
       hasInitializedMessageIds = true;
 
-      if (hasNewIncoming && unreadCount > lastKnownUnreadCount) {
+      if (hasNewIncoming && unreadCount > lastKnownUnreadCount && !isAdminMode) {
         triggerDispatchMemoAlertSound();
       }
       lastKnownUnreadCount = unreadCount;
@@ -1970,7 +1970,7 @@
 
       activeDispatchMemo = targetMemo;
 
-      if (targetMemo && overlay) {
+      if (!isAdminMode && targetMemo && overlay) {
         document.getElementById('urgent-message-body').textContent = targetMemo.message || targetMemo.text || '';
         document.getElementById('urgent-sent-time').textContent = `${targetMemo.sentAt || '--:--'} 受信`;
         const countBadge = document.getElementById('urgent-count-badge');
