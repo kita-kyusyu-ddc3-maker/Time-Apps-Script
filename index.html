@@ -2397,6 +2397,7 @@
     }
 
     let adminMonitorPollTimer = null;
+    const adminHiddenDeletedIds = new Set();
     function setupAdminMonitorPanel() {
       if (!isAdminMode) return;
       const openBtn = document.getElementById('open-admin-monitor-btn');
