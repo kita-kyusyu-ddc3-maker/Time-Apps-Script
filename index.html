@@ -330,6 +330,9 @@
           <span>新着メッセージ</span>
           <span id="chat-unread-count" class="bg-rose-500 text-white text-[11px] font-black px-1.5 py-0.2 rounded-md tabular-nums">0</span>
         </button>
+        <button type="button" id="open-admin-monitor-btn" class="hidden bg-rose-600 hover:bg-rose-500 active:scale-95 text-white text-xs font-extrabold px-3 py-2 rounded-xl transition items-center gap-1 shadow-xs shrink-0">
+          <span>📢 伝言モニター</span>
+        </button>
       </div>
     </div>
 
@@ -483,6 +486,40 @@
           <button type="button" id="close-admin-car-modal-btn" class="w-8 h-8 rounded-full bg-white border border-zinc-200 text-zinc-500 flex items-center justify-center">✕</button>
         </div>
         <div id="admin-car-grid" class="flex-1 overflow-y-auto py-3 grid grid-cols-4 gap-2"></div>
+      </div>
+    </div>
+
+    <!-- 8.5 運行管理モード専用：スマホ版 店着モニター＆伝言送信画面 -->
+    <div id="admin-monitor-screen" class="fixed inset-0 z-50 bg-[#0b1120] text-slate-100 hidden flex-col max-w-md mx-auto">
+      <div class="bg-[#111827] border-b border-slate-800 px-4 py-3 flex items-center justify-between gap-2 shrink-0">
+        <button type="button" id="close-admin-monitor-btn" class="bg-slate-800 hover:bg-slate-700 active:scale-95 text-white text-xs font-black px-3 py-2 rounded-xl transition">← 戻る</button>
+        <h2 class="text-sm font-black tracking-tight text-white">📢 スマホ店着モニター</h2>
+        <span id="admin-monitor-time" class="text-[11px] font-bold text-slate-400 tabular-nums">--:--</span>
+      </div>
+      <div class="flex-1 overflow-y-auto p-3.5 space-y-3">
+        <div class="bg-[#111827] border border-slate-800 rounded-2xl p-3.5 space-y-2.5">
+          <div class="text-xs font-black text-amber-400">📣 ドライバーへ伝言（赤カード）を送る</div>
+          <select id="admin-monitor-car-select" class="w-full bg-[#090d16] border border-slate-700 text-white rounded-xl px-3 py-2.5 text-sm font-black outline-none"></select>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" class="admin-q-btn bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white text-[11px] font-black py-2 px-1 rounded-xl" data-msg="至急、事務所へ電話してください。">📞 事務所へ電話</button>
+            <button type="button" class="admin-q-btn bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white text-[11px] font-black py-2 px-1 rounded-xl" data-msg="金券等のサインがありませんが持ち出されていますか？">🎫 金券類の確認</button>
+            <button type="button" class="admin-q-btn bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white text-[11px] font-black py-2 px-1 rounded-xl" data-msg="納品指示に変更があります。確認後返信してください。">⚠️ 納品指示変更</button>
+            <button type="button" class="admin-q-btn bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white text-[11px] font-black py-2 px-1 rounded-xl" data-msg="現在の配送状況を返信してください。">💬 確認連絡</button>
+          </div>
+          <textarea id="admin-monitor-memo-input" rows="3" placeholder="伝言内容を入力..." class="w-full bg-[#090d16] border border-slate-700 text-white rounded-xl p-3 text-sm font-bold outline-none resize-none"></textarea>
+          <button type="button" id="admin-monitor-send-btn" class="w-full py-3 rounded-xl bg-rose-600 hover:bg-rose-500 active:scale-[0.99] text-white text-sm font-black transition">🚨 伝言を送信する</button>
+          <button type="button" id="admin-monitor-clear-btn" class="w-full py-2.5 rounded-xl bg-slate-700 hover:bg-slate-600 active:scale-[0.99] text-white text-xs font-black transition">選択号車の伝言をクリア（解除）</button>
+          <div id="admin-monitor-status" class="text-center text-xs font-bold min-h-[16px]"></div>
+        </div>
+        <div class="bg-[#111827] border border-slate-800 rounded-2xl p-3.5 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-black text-sky-400">📋 送信・返信履歴</span>
+            <button type="button" id="admin-monitor-refresh-btn" class="text-[11px] font-bold bg-slate-800 px-2.5 py-1 rounded-lg text-slate-200">↻ 更新</button>
+          </div>
+          <div id="admin-monitor-chat-list" class="space-y-2 max-h-[340px] overflow-y-auto">
+            <div class="text-center text-xs text-slate-500 py-6">読み込み中...</div>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -2358,6 +2395,147 @@
       });
     }
 
+    let adminMonitorPollTimer = null;
+    function setupAdminMonitorPanel() {
+      if (!isAdminMode) return;
+      const openBtn = document.getElementById('open-admin-monitor-btn');
+      const screen = document.getElementById('admin-monitor-screen');
+      const closeBtn = document.getElementById('close-admin-monitor-btn');
+      const carSel = document.getElementById('admin-monitor-car-select');
+      const memoInp = document.getElementById('admin-monitor-memo-input');
+      const sendBtn = document.getElementById('admin-monitor-send-btn');
+      const clearBtn = document.getElementById('admin-monitor-clear-btn');
+      const refreshBtn = document.getElementById('admin-monitor-refresh-btn');
+      const stEl = document.getElementById('admin-monitor-status');
+      const listEl = document.getElementById('admin-monitor-chat-list');
+      const timeEl = document.getElementById('admin-monitor-time');
+      if (!openBtn || !screen || !carSel) return;
+
+      openBtn.classList.remove('hidden');
+      openBtn.classList.add('flex');
+
+      carSel.innerHTML = '<option value="">-- 号車を選択してください --</option><option value="ALL">📢 全号車（一斉送信）</option>';
+      for (let c = 0; c <= 34; c++) {
+        const opt = document.createElement('option');
+        opt.value = String(c);
+        opt.textContent = `${c}号車`;
+        carSel.appendChild(opt);
+      }
+
+      document.querySelectorAll('.admin-q-btn').forEach((qb) => {
+        qb.addEventListener('click', () => {
+          triggerWaterDropTap();
+          memoInp.value = qb.dataset.msg || '';
+        });
+      });
+
+      const loadMonitor = async () => {
+        if (!gasWebAppUrl) return;
+        try {
+          const res = await fetch(`${gasWebAppUrl}?action=getAdminMonitor&_t=${Date.now()}`, { cache: 'no-store' });
+          const data = await res.json();
+          if (timeEl) timeEl.textContent = data.serverTime || '--:--';
+          const memos = Array.isArray(data.memos) ? data.memos : [];
+          if (memos.length === 0) {
+            listEl.innerHTML = '<div class="text-center text-xs text-slate-500 py-6">現在メッセージはありません</div>';
+            return;
+          }
+          listEl.innerHTML = '';
+          memos.slice().reverse().forEach((m) => {
+            const isOffice = (m.sender === 'office');
+            const item = document.createElement('div');
+            item.className = isOffice
+              ? 'bg-slate-800/90 border-l-4 border-rose-500 rounded-xl p-2.5 text-xs space-y-1'
+              : 'bg-emerald-950/90 border-l-4 border-emerald-500 rounded-xl p-2.5 text-xs space-y-1';
+            const badge = isOffice
+              ? (m.confirmed ? '<span class="bg-emerald-600 text-white px-2 py-0.5 rounded font-black text-[10px]">確認済</span>' : '<span class="bg-rose-600 text-white px-2 py-0.5 rounded font-black text-[10px]">未確認</span>')
+              : '<span class="bg-emerald-600 text-white px-2 py-0.5 rounded font-black text-[10px]">受信</span>';
+            const title = isOffice ? `🏢 事務所 → ${m.carIndex}号車 (${m.time})` : `🚚 ${m.carIndex}号車より (${m.time})`;
+            item.innerHTML = `
+              <div class="flex items-center justify-between gap-2 text-[11px] font-bold text-slate-300">
+                <span>${title}</span>
+                <div class="flex items-center gap-1.5">
+                  ${badge}
+                  <button type="button" class="admin-del-row bg-slate-700 hover:bg-rose-600 text-white px-2 py-0.5 rounded font-black text-[10px]">削除</button>
+                </div>
+              </div>
+              <div class="text-white font-bold break-words whitespace-pre-wrap">${m.text || ''}</div>
+              ${m.imageData ? `<img src="${m.imageData}" class="max-w-full max-h-40 rounded-lg mt-1" />` : ''}
+            `;
+            item.querySelector('.admin-del-row').addEventListener('click', async () => {
+              item.style.display = 'none';
+              await fetch(`${gasWebAppUrl}?action=adminDeleteMemoRow&rowIndex=${encodeURIComponent(m.rowIndex)}&_t=${Date.now()}`, { cache: 'no-store' });
+              loadMonitor();
+            });
+            listEl.appendChild(item);
+          });
+        } catch (e) {}
+      };
+
+      openBtn.addEventListener('click', () => {
+        triggerWaterDropTap();
+        screen.classList.remove('hidden');
+        screen.classList.add('flex');
+        loadMonitor();
+        clearInterval(adminMonitorPollTimer);
+        adminMonitorPollTimer = setInterval(loadMonitor, 5000);
+      });
+
+      closeBtn.addEventListener('click', () => {
+        triggerWaterDropTap();
+        screen.classList.add('hidden');
+        screen.classList.remove('flex');
+        clearInterval(adminMonitorPollTimer);
+      });
+
+      refreshBtn.addEventListener('click', () => {
+        triggerWaterDropTap();
+        loadMonitor();
+      });
+
+      sendBtn.addEventListener('click', async () => {
+        triggerWaterDropTap();
+        const carVal = carSel.value;
+        const msgVal = memoInp.value.trim();
+        if (!carVal) { stEl.className = 'text-center text-xs font-bold text-amber-400'; stEl.textContent = '⚠️ 号車を選択してください'; return; }
+        if (!msgVal) return;
+        sendBtn.disabled = true;
+        sendBtn.textContent = '⏳ 送信中...';
+        try {
+          const p = new URLSearchParams({ action: 'adminSendMemo', carTarget: carVal, message: msgVal, _t: String(Date.now()) });
+          const res = await fetch(`${gasWebAppUrl}?${p.toString()}`, { cache: 'no-store' });
+          const data = await res.json();
+          memoInp.value = '';
+          stEl.className = 'text-center text-xs font-bold text-emerald-400';
+          stEl.textContent = `✅ 送信完了（${data.sentAt || ''}）`;
+          loadMonitor();
+        } catch (e) {
+          stEl.className = 'text-center text-xs font-bold text-rose-400';
+          stEl.textContent = '❌ 送信エラー';
+        } finally {
+          sendBtn.disabled = false;
+          sendBtn.textContent = '🚨 伝言を送信する';
+          setTimeout(() => { stEl.textContent = ''; }, 3000);
+        }
+      });
+
+      clearBtn.addEventListener('click', async () => {
+        triggerWaterDropTap();
+        const carVal = carSel.value;
+        if (!carVal) { stEl.className = 'text-center text-xs font-bold text-amber-400'; stEl.textContent = '⚠️ 解除する号車を選択してください'; return; }
+        stEl.className = 'text-center text-xs font-bold text-amber-400';
+        stEl.textContent = '解除中...';
+        try {
+          const p = new URLSearchParams({ action: 'adminClearMemos', carTarget: carVal, _t: String(Date.now()) });
+          await fetch(`${gasWebAppUrl}?${p.toString()}`, { cache: 'no-store' });
+          stEl.className = 'text-center text-xs font-bold text-emerald-400';
+          stEl.textContent = '✅ 未確認伝言を解除しました';
+          loadMonitor();
+        } catch (e) {}
+        setTimeout(() => { stEl.textContent = ''; }, 3000);
+      });
+    }
+
     function updateClock() {
       const now = new Date();
       const el = document.getElementById('clock-display');
@@ -2599,6 +2777,7 @@
     initTimeSelectOptions();
     setupQrGenerator();
     setupAdminCarSwitcher();
+    setupAdminMonitorPanel();
     updateOfficeCallLink();
     updateClock();
     setInterval(updateClock, 10000);
